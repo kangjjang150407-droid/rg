@@ -155,3 +155,27 @@ code, kbd { background: #2a2a31; padding: 1px 5px; border-radius: 4px; font-size
 @media (max-width: 1100px) {
   #workspace { grid-template-columns: 220px 1fr 280px; }
 }
+
+/* Drive 탐색기 */
+#libBody { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.browser { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.browser .chips { padding: 8px 10px; }
+.browser input[type=search] { margin: 4px 10px 6px; }
+.crumbs { padding: 4px 10px; font-size: 12px; color: var(--muted); word-break: break-all; }
+.crumbs a { color: #d9c08c; cursor: pointer; } .crumbs a:hover { text-decoration: underline; }
+.blist { flex: 1; overflow: auto; padding: 4px; min-height: 0; }
+.browser.compact .blist { max-height: 56vh; }
+.dir { padding: 6px 8px; border-radius: var(--r); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dir:hover { background: var(--panel2); }
+.dir.up { color: var(--muted); }
+.asset .th img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.lib-more { width: 100%; margin-top: 4px; }
+.faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 4px; margin: 6px 0; }
+.faces .f { height: 56px; border: 1px solid var(--line); border-radius: 6px; background: #0d0d10 center/contain no-repeat; cursor: pointer; position: relative; font-size: 10px; color: var(--muted); display: grid; place-items: end center; }
+.faces .f:hover { border-color: #777; } .faces .f.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.cast-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.cast-grid .it { border: 1px solid var(--line); border-radius: 6px; padding: 4px; cursor: pointer; text-align: center; font-size: 12px; }
+.cast-grid .it:hover { border-color: var(--accent); }
+.cast-grid .it img { width: 100%; height: 110px; object-fit: contain; background: #0d0d10; border-radius: 4px; }
+.storylist .it { padding: 6px 8px; border-radius: 6px; cursor: pointer; display: flex; gap: 10px; }
+.storylist .it:hover { background: var(--panel2); }

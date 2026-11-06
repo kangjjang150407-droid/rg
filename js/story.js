@@ -4,8 +4,9 @@ import { assets } from './assets.js';
 import { mixer } from './audio.js';
 import { spineMgr } from './spine.js';
 import { VFX_PRESETS } from './vfx.js';
-import { newLine, newChar, importGameStory } from './project.js';
-import { sec, right, row, num, text, area, color, check, select, btn, assetField, pickAsset } from './ui.js';
+import { newLine, newChar, importGameStory, CAST, castFor, rememberCast } from './project.js';
+import { sheetNow, faceThumb, reanalyze } from './standing.js';
+import { sec, right, row, num, text, area, color, check, select, btn, assetField, pickAsset, openModal, closeModal } from './ui.js';
 
 const ENTER = { fade: '페이드', slideL: '왼쪽에서', slideR: '오른쪽에서', up: '아래에서', none: '없음' };
 const ANIM = { none: '없음', jump: '깜짝 (점프)', shake: '떨림', nod: '끄덕', fadeOut: '퇴장 (페이드아웃)' };
@@ -24,9 +25,17 @@ export function createStory(app) {
     app.refresh();
   }
 
-  function resolveRef(name, type) {
-    const a = assets.find(name, type === 'image' ? ['image', 'spine'] : type); return a ? a.path : '';
+  const PREFER = {
+    bg: ['Images/Story Art/', 'Images/UI/Chapter Backgrounds/', 'Images/Battle Backgrounds/'], cg: ['Images/Story Art/'],
+    bgm: ['Audio/Soundtracks/'], sfx: ['Audio/Sound Effects/'], voice: ['Audio/Story/'], char: ['Images/Sprites/'],
+  };
+  function resolveRef(name, kind) {
+    if (kind === 'char') return castFor(name);
+    const type = ['bg', 'cg'].includes(kind) ? 'image' : 'audio';
+    const a = assets._find(name, type, PREFER[kind]);
+    return a ? a.path : '';
   }
+
 
   // 오디오: 대사 진입 시
   async function enterAudio(i, jump) {
@@ -36,6 +45,7 @@ export function createStory(app) {
     if (bgm === '#stop') mixer.setBgm(null);
     else if (bgm && !bgm.startsWith('?')) mixer.setBgm(assets.find(bgm, 'audio'));
     if (L.sfx && !L.sfx.startsWith('?')) mixer.sfx(assets.find(L.sfx, 'audio'));
+    for (const x of L.sfxMore || []) mixer.sfx(assets.find(x, 'audio'));
     st.voiceDur = 0;
     if (L.voice && !L.voice.startsWith('?')) {
       const a = assets.find(L.voice, 'audio');
@@ -104,7 +114,7 @@ export function createStory(app) {
     if (a.type === 'image' || a.type === 'spine') {
       if (shift || (a.type === 'image' && /background|bg|배경|chapter|story art/i.test(a.path) && !p)) { L.bg = a.path; toast('배경으로 지정'); }
       else {
-        const c = newChar(a.path, guessName(a));
+        const c = newChar(a.path, castName(a));
         if (p) c.x = clamp(p.x / W, 0, 1); else c.x = [0.5, 0.25, 0.75, 0.12, 0.88][L.chars.length % 5];
         L.chars.push(c); st.selChar = c.id; toast('스탠딩 캐릭터 추가 (Shift+드롭: 배경)');
       }
@@ -112,39 +122,80 @@ export function createStory(app) {
       if (/bgm|music|theme|ost/i.test(a.path)) { L.bgm = a.path; toast('BGM 지정'); }
       else if (/voice|vo_|_vo|\d{3}[a-z]-\d/i.test(a.path)) { L.voice = a.path; toast('보이스 지정'); }
       else { L.sfx = a.path; toast('효과음 지정'); }
-    } else if (a.type === 'story') { importStoryAsset(a); return; }
+    } else if (a.type === 'story') { const m = /(?:^|_)([0-9A-Z]+[A-Z])\.json$/i.exec(a.name.replace(/^(KR|EN|JP)_/i, '')); importChapter(a.name.replace(/^(KR|EN|JP)_/i, '').replace(/\.json$/i, ''), (/^(KR|EN|JP)_/i.exec(a.name) || [, 'KR'])[1].toUpperCase()); void m; return; }
     else if (a.type === 'font') { assets.loadFont(a).then(f => { S().settings.font = f; app.commit(); }); toast('대화창 폰트 지정'); }
     else { toast('스토리 모드에서 사용할 수 없는 형식입니다', 'err'); return; }
     st.tau = 0; app.commit();
   }
+  function castName(a) { const hit = Object.entries(CAST).find(([, p]) => p === a.path); return hit ? hit[0] : guessName(a); }
   function guessName(a) { return a.name.replace(/\.[^.]+$/, '').replace(/[_\-\s]*(\d+|portrait|standing|announcer)$/i, '').slice(0, 20); }
 
-  async function importStoryAsset(a) {
+  async function importChapter(id, lang = 'KR') {
     try {
-      const txt = JSON.parse((await assets.text(a)).replace(/^﻿/, ''));
-      let textJ = txt, metaJ = null;
-      const hasContent = (txt.dataList || []).some(d => 'content' in d);
-      const base = a.name.replace(/^(KR|EN|JP)_/i, '').replace(/\.json$/i, '');
-      const lang = (/^(KR|EN|JP)_/i.exec(a.name) || [])[1];
-      if (hasContent) {
-        const m = assets.list.find(x => x.type === 'story' && x.name.toLowerCase() === (base + '.json').toLowerCase());
-        if (m) metaJ = JSON.parse((await assets.text(m)).replace(/^﻿/, ''));
-      } else {
-        metaJ = txt;
-        const pref = ['KR', 'EN', 'JP'];
-        const t = pref.map(l => assets.list.find(x => x.type === 'story' && x.name.toLowerCase() === `${l}_${base}.json`.toLowerCase())).find(Boolean);
-        if (!t) { toast(`대사 텍스트(KR_${base}.json)를 찾을 수 없습니다. 함께 불러와 주세요.`, 'err', 5000); return; }
-        textJ = JSON.parse((await assets.text(t)).replace(/^﻿/, ''));
-      }
+      toast(`${id} 불러오는 중… (Drive)`);
+      await assets.ensureChunks(['Text/Json']);
+      const tA = assets.byPath.get(`Text/Json/${lang}/${lang}_${id}.json`) || assets.byPath.get(`Text/Json/KR/KR_${id}.json`);
+      const mA = assets.byPath.get(`Text/Json/${id}.json`);
+      if (!tA) { toast(`대사 파일(${lang}_${id}.json)이 Drive 에 없습니다`, 'err'); return; }
+      const [textJ, metaJ] = await Promise.all([assets.json(tA), mA ? assets.json(mA) : null]);
+      await assets.ensureChunks(['Images/Story Art', 'Images/UI', 'Images/Battle Backgrounds', 'Audio/Soundtracks', 'Audio/Sound Effects', 'Audio/Story', 'Images/Sprites']);
       const newLines = importGameStory(textJ, metaJ, resolveRef);
       if (!newLines.length) { toast('대사가 없습니다', 'err'); return; }
-      const replace = lines().length <= 1 && !lines()[0].text;
+      const empty = lines().length <= 1 && !lines()[0].text;
+      const replace = empty || confirm(`현재 스토리(${lines().length}줄)를 ${id} 로 바꿀까요?\n[확인] 바꾸기 · [취소] 현재 대사 뒤에 이어 붙이기`);
       if (replace) S().lines = newLines; else S().lines.splice(st.idx + 1, 0, ...newLines);
-      app.project.name = base;
+      if (replace) app.project.name = id;
       st.idx = replace ? 0 : st.idx + 1; st.tau = 0;
       app.commit();
-      toast(`${base} ${lang ? '(' + lang + ') ' : ''}${newLines.length}줄 불러옴${metaJ ? ' + 연출 데이터' : ''}. 캐릭터 매핑에서 스탠딩 이미지를 지정하세요.`, 'ok', 6000);
-    } catch (e) { console.error(e); toast('스토리 JSON 해석 실패: ' + e.message, 'err'); }
+      const unknown = [...new Set(newLines.flatMap(l => l.chars.filter(c => !c.asset).map(c => c.name)))];
+      toast(`${id} (${lang}) ${newLines.length}줄 불러옴` + (unknown.length ? ` · 스탠딩 미지정: ${unknown.slice(0, 6).join(', ')}${unknown.length > 6 ? ' …' : ''} → 아래 "캐릭터 매핑"에서 지정` : ''), 'ok', 7000);
+    } catch (e) { console.error(e); toast('스토리 불러오기 실패: ' + e.message, 'err'); }
+  }
+
+  async function chapterPicker() {
+    await assets.ensureChunks(['Text/Json']);
+    let lang = 'KR';
+    const q = h('input', { type: 'search', placeholder: '스토리 ID 검색 (예: 1D101A, S603)', style: { flex: 1 } });
+    const langSel = select(lang, { KR: '한국어', EN: 'English', JP: '日本語' }, v => { lang = v; render(); });
+    const list = h('div', { class: 'storylist', style: { maxHeight: '60vh', overflow: 'auto', marginTop: '8px' } });
+    const render = () => {
+      const ids = assets.list.filter(a => a.dir === `Text/Json/${lang}` && a.ext === 'json').map(a => a.name.replace(/^[A-Z]{2}_/, '').replace(/\.json$/i, ''));
+      const f = ids.filter(id => id.toLowerCase().includes(q.value.trim().toLowerCase()));
+      f.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      list.innerHTML = '';
+      for (const id of f.slice(0, 400)) {
+        const hasMeta = !!assets.byPath.get(`Text/Json/${id}.json`);
+        const it = h('div', { class: 'it', onclick: () => { closeModal(); importChapter(id, lang); } }, h('b', { style: { minWidth: '110px' } }, id), h('span', { class: 'muted small' }, hasMeta ? '대사 + 연출 데이터' : '대사만'), h('span', { class: 'muted small prev' }));
+        list.append(it);
+      }
+      if (f.length > 400) list.append(h('div', { class: 'muted' }, `… ${f.length - 400}개 더 (검색으로 좁혀주세요)`));
+      // 첫 줄 미리보기 (보이는 것만 조금씩)
+      const items = [...list.querySelectorAll('.it')].slice(0, 30);
+      items.forEach(async (it) => {
+        const id = it.firstChild.textContent; const a = assets.byPath.get(`Text/Json/${lang}/${lang}_${id}.json`); if (!a) return;
+        try { const j = await assets.json(a); const d = (j.dataList || []).find(x => x.content); if (d) it.querySelector('.prev').textContent = (d.model ? d.model + ': ' : '') + d.content.slice(0, 50); } catch {}
+      });
+    };
+    let tm; q.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(render, 200); });
+    openModal('📜 게임 스토리 불러오기 (Drive: Text/Json)', h('div', {}, h('div', { class: 'btns', style: { alignItems: 'center' } }, q, langSel), h('div', { class: 'hint' }, 'ID 형식 예: 1D101A = 1장 스토리. 선택하면 대사·캐릭터 배치·표정·배경·BGM·효과음·보이스를 Drive 에서 찾아 연결합니다.'), list));
+    render(); q.focus();
+  }
+
+  // 스탠딩 선택 (수감자 등 바로가기 + Drive 탐색)
+  function castPicker() {
+    return new Promise(resolve => {
+      const grid = h('div', { class: 'cast-grid' });
+      (async () => {
+        await assets.ensureChunks(['Images/Sprites']);
+        for (const [name, path] of Object.entries(CAST)) {
+          const a = assets.byPath.get(path); if (!a) continue;
+          grid.append(h('div', { class: 'it', onclick: () => { closeModal(); resolve({ a, name }); } }, h('img', { src: assets.thumb(a, 220), loading: 'lazy' }), h('div', {}, name)));
+        }
+      })();
+      openModal('스탠딩 캐릭터 선택', h('div', {}, grid, h('div', { style: { marginTop: '10px' } }, btn('📁 Drive 에서 다른 이미지 찾기…', async () => {
+        const a = await pickAsset(['image', 'spine'], '스탠딩 이미지 선택', 'Images/Sprites'); if (a) resolve({ a, name: castName(a) }); else resolve(null);
+      }))));
+    });
   }
 
   // ── 하단: 대사 목록 ──
@@ -155,7 +206,7 @@ export function createStory(app) {
       btn('삭제', () => del(), 'danger'),
       btn('▲', () => moveLine(-1), '', '위로'), btn('▼', () => moveLine(1), '', '아래로'),
       h('span', { class: 'sep' }),
-      btn('📜 게임 스토리 JSON 불러오기', async () => { const a = await pickAsset(['story'], '스토리 JSON 선택 (KR_xxx.json 또는 xxx.json)'); if (a) importStoryAsset(a); }),
+      btn('📜 게임 스토리 불러오기', chapterPicker, 'accent'),
       h('span', { class: 'muted small', style: { marginLeft: 'auto' } }, `${lines().length}줄`));
     const list = h('div', { class: 'lines' });
     lines().forEach((L, i) => {
@@ -196,6 +247,34 @@ export function createStory(app) {
       h('span', { class: 'muted small' }, st.playing ? '화면 클릭 / Space: 다음' : '캐릭터를 끌어 위치 조정'));
   }
 
+  // 표정 선택 그리드 (스탠딩 시트의 표정 타일)
+  function faceGrid(c) {
+    const a = c.asset ? assets.find(c.asset) : null;
+    if (!a || a.type !== 'image') return null;
+    const S = sheetNow(a);
+    const wrap = h('div', {});
+    if (!S || !a._imgReady) { wrap.append(h('div', { class: 'hint' }, '스탠딩 분석 중… (Drive 에서 받는 중)')); return wrap; }
+    const set = S && S.faces.length ? app.project.story.settings : null;
+    const cur = c.face != null && c.face !== '' ? +c.face : (set && set.faceMap?.[c.name]?.[c.feeling] != null ? +set.faceMap[c.name][c.feeling] : -1);
+    if (!S.faces.length) { wrap.append(h('div', { class: 'hint' }, '이 이미지에는 표정 타일이 없습니다 (몸만 표시).')); return wrap; }
+    const grid = h('div', { class: 'faces' });
+    const pick = (i) => {
+      c.face = i;
+      if (c.feeling) { // 같은 감정 이름은 같은 표정으로 기억
+        set.faceMap = set.faceMap || {}; (set.faceMap[c.name] = set.faceMap[c.name] || {})[c.feeling] = i;
+        for (const x of lines()) for (const o of x.chars) if (o.name === c.name && o.feeling === c.feeling) o.face = null;
+        c.face = null;
+      }
+      st.tau = 99; app.commit();
+    };
+    grid.append(h('div', { class: 'f' + (cur === -1 ? ' on' : ''), title: '원본 얼굴', style: { backgroundImage: `url(${faceThumb(a, -1)})` }, onclick: () => pick(-1) }, '기본'));
+    S.faces.forEach((f, i) => grid.append(h('div', { class: 'f' + (cur === i ? ' on' : ''), title: '표정 ' + (i + 1), style: { backgroundImage: `url(${faceThumb(a, i)})` }, onclick: () => pick(i) }, String(i + 1))));
+    wrap.append(h('div', { class: 'small muted' }, `표정${c.feeling ? ` — 게임 감정값: "${c.feeling}" (선택하면 같은 감정에 모두 적용)` : ''}`), grid,
+      S.anchor ? null : h('div', { class: 'hint' }, '얼굴 위치를 찾지 못했습니다.'),
+      h('div', { class: 'btns' }, btn('↻ 다시 분석', () => { reanalyze(a); app.refreshInspector(); })));
+    return wrap;
+  }
+
   // ── 인스펙터 ──
   function renderInspector(el) {
     const L = cur(); if (!L) return;
@@ -223,8 +302,8 @@ export function createStory(app) {
 
     // 캐릭터
     const charSec = sec('스탠딩 캐릭터', right(btn('+ 추가', async () => {
-      const a = await pickAsset(['image', 'spine'], '스탠딩 이미지 / Spine 선택'); if (!a) return;
-      const c = newChar(a.path, guessName(a)); c.x = [0.5, 0.25, 0.75, 0.12, 0.88][L.chars.length % 5]; L.chars.push(c); st.selChar = c.id; app.commit();
+      const r = await castPicker(); if (!r) return; const a = r.a;
+      const c = newChar(a.path, r.name); c.x = [0.5, 0.25, 0.75, 0.12, 0.88][L.chars.length % 5]; L.chars.push(c); st.selChar = c.id; app.commit();
     })));
     if (!L.chars.length) charSec.append(h('div', { class: 'hint' }, '이미지를 화면으로 끌어다 놓거나 + 추가를 누르세요. 다음 대사를 추가하면 캐릭터 배치가 복사됩니다.'));
     L.chars.forEach((c, i) => {
@@ -240,7 +319,8 @@ export function createStory(app) {
       if (!isSel) return;
       charSec.append(
         row('이름', text(c.name, ch(v => (c.name = v)), '화자 이름과 같으면 강조')),
-        row('이미지', assetField(c.asset, ['image', 'spine'], p => { c.asset = p; app.commit(); })),
+        row('이미지', assetField(c.asset, ['image', 'spine'], p => { c.asset = p; c.face = null; app.commit(); })),
+        faceGrid(c),
         row('위치 X', h('input', { type: 'range', min: -0.1, max: 1.1, step: 0.005, value: c.x, oninput: e => { c.x = +e.target.value; st.tau = 99; }, onchange: () => app.commit() })),
         row('Y 오프셋', num(c.y || 0, ch(v => (c.y = v)), { step: 5 })),
         row('크기', num(c.scale || 1, ch(v => (c.scale = v)), { step: 0.05, min: 0.05 })),
@@ -290,10 +370,12 @@ export function createStory(app) {
     const cast = h('div', { class: 'cast' });
     const castNames = [...new Set(lines().flatMap(x => x.chars.map(c => c.name)).filter(Boolean))];
     for (const n of castNames) {
-      cast.append(h('span', { class: 'small' }, n), assetField('', ['image', 'spine'], p => {
-        let k = 0; for (const x of lines()) for (const c of x.chars) if (c.name === n) { c.asset = p; k++; }
-        toast(`"${n}" ${k}곳에 이미지 지정`); app.commit();
-      }, { allowNone: false }));
+      const curAsset = (lines().flatMap(x => x.chars).find(c => c.name === n && c.asset) || {}).asset || '';
+      cast.append(h('span', { class: 'small' }, n), assetField(curAsset, ['image', 'spine'], p => {
+        let k = 0; for (const x of lines()) for (const c of x.chars) if (c.name === n) { c.asset = p; c.face = null; k++; }
+        rememberCast(n, p);
+        toast(`"${n}" ${k}곳에 스탠딩 지정 (다음에도 기억합니다)`); app.commit();
+      }));
     }
     el.append(sec('스토리 전체 설정',
       row('글자 속도', num(set.cps, ch(v => (set.cps = v)), { step: 1, min: 1 }), h('span', { class: 'muted small' }, '자/초')),
@@ -302,7 +384,9 @@ export function createStory(app) {
       row('폰트', select(set.font, [['', '기본'], ...fonts.map(f => [f.family, f.name])], v => { set.font = v; app.commit(); })),
       row('글자 크기', num(set.fontSize, ch(v => (set.fontSize = v)), { step: 1, min: 12 })),
       row('대화창 농도', num(set.boxOpacity, ch(v => (set.boxOpacity = v)), { step: 0.05, min: 0, max: 1 })),
-      row('스탠딩 높이', num(set.charHeight, ch(v => (set.charHeight = v)), { step: 10, min: 100 })),
+      row('얼굴 크기', num(set.headSize ?? 300, ch(v => (set.headSize = v)), { step: 10, min: 50 }), h('span', { class: 'muted small' }, 'px (스탠딩 확대)')),
+      row('머리 높이', num(set.headTop ?? 70, ch(v => (set.headTop = v)), { step: 5 }), h('span', { class: 'muted small' }, 'px (화면 위에서)')),
+      row('Spine 높이', num(set.charHeight, ch(v => (set.charHeight = v)), { step: 10, min: 100 })),
       castNames.length ? h('div', {}, h('div', { class: 'hint', style: { margin: '8px 0 4px' } }, '캐릭터 매핑 — 이름별로 스탠딩 이미지를 한 번에 지정 (게임 스토리 불러온 뒤 사용)'), cast) : null));
   }
 
@@ -317,7 +401,7 @@ export function createStory(app) {
   }
 
   return {
-    st, draw, tick, down, move, up, useAsset, renderBottom, renderTransport, renderInspector, keydown, play, stop,
+    st, draw, tick, down, move, up, useAsset, renderBottom, renderTransport, renderInspector, keydown, play, stop, importChapter,
     reset() { st.idx = 0; st.tau = 0; st.selChar = null; },
     startExport() { st.idx = 0; st.tau = 0; st.playing = true; st.selChar = null; enterAudio(0, true); },
     get playing() { return st.playing; },

@@ -1,0 +1,141 @@
+{
+"root": "1Nk9WWMxEcovs5Ewku5ICT1PbfByNcV_z",
+"generated": "2026-11-06",
+"chunks": [
+{
+"key": "Audio/Sound Effects",
+"file": "c000.json",
+"count": 8985
+},
+{
+"key": "Audio/Soundtracks",
+"file": "c001.json",
+"count": 444
+},
+{
+"key": "Audio/Story",
+"file": "c002.json",
+"count": 42113
+},
+{
+"key": "Audio/Voicefiles",
+"file": "c003.json",
+"count": 13231
+},
+{
+"key": "Fonts",
+"file": "c004.json",
+"count": 11
+},
+{
+"key": "Images/Battle Backgrounds",
+"file": "c005.json",
+"count": 2895
+},
+{
+"key": "Images/Battle VFX",
+"file": "c006.json",
+"count": 46
+},
+{
+"key": "Images/Choice Event Art",
+"file": "c007.json",
+"count": 260
+},
+{
+"key": "Images/Filters, Masks, & Textures",
+"file": "c008.json",
+"count": 1359
+},
+{
+"key": "Images/Fonts",
+"file": "c009.json",
+"count": 27
+},
+{
+"key": "Images/Icons",
+"file": "c010.json",
+"count": 6595
+},
+{
+"key": "Images/Identity & EGO Art",
+"file": "c011.json",
+"count": 3331
+},
+{
+"key": "Images/Other",
+"file": "c012.json",
+"count": 155
+},
+{
+"key": "Images/Sprites",
+"file": "c013.json",
+"count": 53220
+},
+{
+"key": "Images/Story Art",
+"file": "c014.json",
+"count": 1737
+},
+{
+"key": "Images/UI",
+"file": "c015.json",
+"count": 26050
+},
+{
+"key": "Other/Animations",
+"file": "c016.json",
+"count": 2
+},
+{
+"key": "Other/Pre-release Teasers",
+"file": "c017.json",
+"count": 130
+},
+{
+"key": "Other/Update Assets",
+"file": "c018.json",
+"count": 33803
+},
+{
+"key": "Other/Website",
+"file": "c019.json",
+"count": 115
+},
+{
+"key": "Text/Bytes",
+"file": "c020.json",
+"count": 310
+},
+{
+"key": "Text/Json",
+"file": "c021.json",
+"count": 12625
+},
+{
+"key": "Text/Prefab",
+"file": "c022.json",
+"count": 2917
+},
+{
+"key": "Text/Text",
+"file": "c023.json",
+"count": 783
+},
+{
+"key": "Videos/Other",
+"file": "c024.json",
+"count": 13
+},
+{
+"key": "Videos/Sinners",
+"file": "c025.json",
+"count": 568
+},
+{
+"key": "Videos/Title",
+"file": "c026.json",
+"count": 20
+}
+]
+}

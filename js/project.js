@@ -35,14 +35,14 @@ export function newLine(prev) {
   };
 }
 export function newChar(asset, name = '') {
-  return { id: uid('c'), asset: asset || '', atlas: '', anim: 'none', spineAnim: '', name, x: 0.5, y: 0, scale: 1, flip: false, enter: 'fade', bright: 'auto' };
+  return { id: uid('c'), asset: asset || '', atlas: '', anim: 'none', spineAnim: '', name, x: 0.5, y: 0, scale: 1, flip: false, enter: 'fade', bright: 'auto', face: null, feeling: '' };
 }
 
 export function newProject() {
   return {
     app: 'limbus-direction-maker', version: 1, name: '새 연출', mode: 'story',
     story: {
-      settings: { cps: 45, autoWait: 1.4, nameColor: '#f0c674', font: '', fontSize: 40, boxOpacity: 0.82, charHeight: 980 },
+      settings: { cps: 45, autoWait: 1.4, nameColor: '#f0c674', font: '', fontSize: 40, boxOpacity: 0.82, charHeight: 980, headSize: 300, headTop: 70, faceMap: {} },
       lines: [newLine()],
     },
     cut: {
@@ -113,8 +113,36 @@ export class History {
   reset() { this.undoStack = []; this.redoStack = []; this.last = JSON.stringify(this.get()); }
 }
 
+// 스토리 캐릭터 이름 → Drive 스탠딩 시트 (기본값, 사용자가 바꾸면 기억)
+export const CAST = {
+  '단테': 'Images/Sprites/Sinners/Dante/Dante.png',
+  '이상': 'Images/Sprites/Sinners/Yi Sang/YiSang.png',
+  '파우스트': 'Images/Sprites/Sinners/Faust/Faust.png',
+  '돈키호테': 'Images/Sprites/Sinners/Don Quixote/DonQuixote.png',
+  '료슈': 'Images/Sprites/Sinners/Ryoshu/Ryoshu.png',
+  '뫼르소': 'Images/Sprites/Sinners/Meursault/Meursault.png',
+  '홍루': 'Images/Sprites/Sinners/Hong Lu/HongLu.png',
+  '히스클리프': 'Images/Sprites/Sinners/Heathcliff/Heathcliff.png',
+  '이스마엘': 'Images/Sprites/Sinners/Ishmael/Ishmael.png',
+  '로쟈': 'Images/Sprites/Sinners/Rodion/Rodion.png',
+  '싱클레어': 'Images/Sprites/Sinners/Sinclair/Sinclair.png',
+  '오티스': 'Images/Sprites/Sinners/Outis/Outis.png',
+  '그레고르': 'Images/Sprites/Sinners/Gregor/Gregor.png',
+  '베르길리우스': 'Images/Sprites/Other/Vergilius/Vergilius.png',
+  '카론': 'Images/Sprites/Other/Charon/Charon.png',
+  '유리': 'Images/Sprites/Main Story/Canto I/Other/yuri.png',
+};
+const LS_CAST = 'ldm.cast.v1';
+export function castMemory() { try { return JSON.parse(localStorage.getItem(LS_CAST) || '{}'); } catch { return {}; } }
+export function rememberCast(name, path) { const m = castMemory(); if (path) m[name] = path; else delete m[name]; try { localStorage.setItem(LS_CAST, JSON.stringify(m)); } catch {} }
+export function castFor(name) { return castMemory()[name] || CAST[name] || ''; }
+
+const split = (v) => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
+const nameOf = (v) => String(v).split(':')[0].trim();
+
 // 게임 스토리 JSON(dataList) → 라인 변환
-// textJson: KR_xxx.json (model/teller/title/content/place), metaJson: xxx.json (characterlist/bg/bgm/soundeffect/voice)
+// textJson: KR_xxx.json (model/teller/title/content/place), metaJson: xxx.json (characterlist/bg/bgm/soundeffect/voice/feeling/effect/cg)
+// resolve(name, kind) → Drive 경로 (kind: bg | bgm | sfx | voice | cg | char)
 export function importGameStory(textJson, metaJson, resolve) {
   const lines = [];
   const meta = new Map(((metaJson && metaJson.dataList) || []).map(d => [d.id, d]));
@@ -122,27 +150,47 @@ export function importGameStory(textJson, metaJson, resolve) {
   for (const d of textJson.dataList || []) {
     const m = meta.get(d.id) || {};
     const L = newLine(prev);
+    L.chars.forEach(c => (c.anim = 'none'));
     L.speaker = d.teller || d.model || '';
     L.title = d.title || '';
     L.text = (d.content || '').replace(/<[^>]+>/g, '');
     L.place = d.place || '';
-    if (!L.speaker) L.chars.forEach(c => (c.bright = 'auto'));
-    if (m.bg) L.bg = resolve(m.bg, 'image') || ('?' + m.bg);
-    if (m.bgm) L.bgm = resolve(m.bgm, 'audio') || ('?' + m.bgm);
-    if (m.soundeffect) L.sfx = resolve(m.soundeffect, 'audio') || ('?' + m.soundeffect);
-    if (m.voice) L.voice = resolve(m.voice, 'audio') || '';
-    if (m.characterlist) {
-      for (const part of String(m.characterlist).split(',')) {
-        const [name, slotS] = part.split(':'); const slot = parseInt(slotS, 10);
-        if (name === 'ALL' && slot < 0) { L.chars = []; continue; }
-        if (!name) continue;
-        const ex = L.chars.find(c => c.name === name);
-        if (slot < 0) { L.chars = L.chars.filter(c => c.name !== name); continue; }
-        const x = isNaN(slot) ? 0.5 : Math.min(0.95, Math.max(0.05, slot / 10));
-        if (ex) ex.x = x; else { const c = newChar(resolve(name, 'image') || '', name); c.x = x; L.chars.push(c); }
+    if (m.bg) { const b = nameOf(m.bg); L.bg = /^black/i.test(b) ? '#none' : resolve(b, 'bg') || ('?' + b); }
+    if (m.cg) {
+      for (const part of split(m.cg)) {
+        const [nm, mode = ''] = part.split(':').map(x => x.trim());
+        if (/^black$/i.test(nm)) { if (/fadein/i.test(mode)) L.fx.fadeIn = true; if (/fadeout/i.test(mode) && !/fadein/i.test(mode)) L.bg = '#none'; continue; }
+        if (/^off$/i.test(mode)) continue;
+        const r = resolve(nm, 'cg'); if (r) { L.bg = r; if (/fade/i.test(mode)) L.fx.fadeIn = true; }
       }
     }
-    if (m.feeling) L.chars.forEach(c => { if (c.name === (d.model || L.speaker)) c.anim = 'jump'; });
+    if (m.bgm) { const [b, vol] = String(m.bgm).split(':'); L.bgm = vol === '0' ? '#stop' : resolve(b.trim(), 'bgm') || ('?' + b.trim()); }
+    if (m.soundeffect) {
+      const list = split(m.soundeffect).map(x => resolve(nameOf(x), 'sfx')).filter(Boolean);
+      L.sfx = list[0] || ''; L.sfxMore = list.slice(1);
+    }
+    if (m.voice) L.voice = resolve(nameOf(m.voice), 'voice') || '';
+    if (m.characterlist) {
+      for (const part of split(m.characterlist)) {
+        const seg = part.split(':').map(x => x.trim());
+        const name = seg[0], slot = parseInt(seg[1], 10);
+        if (!name) continue;
+        if (name === 'ALL') { if (slot < 0) L.chars = []; continue; }
+        if (slot < 0) { L.chars = L.chars.filter(c => c.name !== name); continue; }
+        const x = isNaN(slot) ? 0.5 : Math.min(0.92, Math.max(0.08, slot / 10));
+        const ex = L.chars.find(c => c.name === name);
+        if (ex) ex.x = x; else { const c = newChar(resolve(name, 'char') || '', name); c.x = x; c.enter = /fade/i.test(seg.slice(2).join(':')) ? 'fade' : 'fade'; L.chars.push(c); }
+      }
+    }
+    const setFeeling = (name, f) => { const c = L.chars.find(c => c.name === name); if (c) { c.feeling = f; c.face = null; } };
+    if (m.feeling) setFeeling(d.model || L.speaker, m.feeling);
+    for (const e of split(m.effect)) {
+      let mm;
+      if ((mm = /^Feeling:(.+?)=(.+)$/i.exec(e))) setFeeling(mm[1].trim(), mm[2].trim());
+      else if (/Shake/i.test(e)) { const st = /strength=(\d+)/i.exec(e) || /\[(\d+)\]/.exec(e); L.fx.shake = Math.min(60, (st ? +st[1] : 10) * 2); }
+      else if (/flash/i.test(e)) L.fx.flash = '#ffffff';
+    }
+    if (/^(surprise|shock|shork)/i.test(m.feeling || '')) L.chars.forEach(c => { if (c.name === (d.model || L.speaker)) c.anim = 'jump'; });
     lines.push(L); prev = L;
   }
   return lines;

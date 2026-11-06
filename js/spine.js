@@ -40,15 +40,14 @@ class SpineManager {
   async _load(skelAsset, atlasAsset) {
     if (!this._init()) throw new Error('WebGL/Spine 런타임을 사용할 수 없습니다');
     const S = window.spine;
-    atlasAsset = atlasAsset || assets.findAtlasFor(skelAsset);
+    atlasAsset = atlasAsset || await assets.findAtlasFor(skelAsset);
     if (!atlasAsset) throw new Error(`"${skelAsset.name}" 에 맞는 아틀라스(.txt/.atlas)를 찾을 수 없습니다. 같은 이름의 아틀라스를 함께 불러오세요.`);
     const atlasText = (await assets.text(atlasAsset)).replace(/^﻿/, '').replace(/\r/g, '');
     const atlas = new S.TextureAtlas(atlasText);
-    const dir = atlasAsset.path.replace(/[^/]+$/, '');
     const missing = [];
+    await assets.ensureChunks(['Images/Sprites']);
     for (const page of atlas.pages) {
-      const cands = assets.list.filter(a => a.type === 'image' && a.name.toLowerCase() === page.name.toLowerCase());
-      const img = cands.find(a => a.path.startsWith(dir)) || cands[0] || assets.find(page.name, 'image');
+      const img = await assets.findAsync(page.name, 'image', ['Images/Sprites'], ['Images/Sprites/']);
       if (!img) { missing.push(page.name); continue; }
       const el = await assets.loadImage(img);
       page.setTexture(new S.GLTexture(this.gl, el));
@@ -57,7 +56,7 @@ class SpineManager {
     const pma = /pma\s*:\s*true/i.test(atlasText) || atlas.pages.some(p => p.pma);
     const loader = new S.AtlasAttachmentLoader(atlas);
     let data;
-    const buf = new Uint8Array(await skelAsset.file.arrayBuffer());
+    const buf = new Uint8Array(await (await assets.blob(skelAsset)).arrayBuffer());
     const txt = new TextDecoder().decode(buf).replace(/^﻿/, '');
     if (txt.trim().startsWith('{')) {
       const json = JSON.parse(txt);

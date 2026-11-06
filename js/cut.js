@@ -6,6 +6,7 @@ import { spineMgr } from './spine.js';
 import { VFX_PRESETS, parseUnityParticle } from './vfx.js';
 import { LAYER_PROPS, CAM_PROPS, LAYER_TYPES, newLayer, layerPropsAt, camAt, setKey, removeKey } from './project.js';
 import { sec, right, row, num, text, area, color, check, select, btn, assetField, pickAsset } from './ui.js';
+import { sheetNow, faceThumb } from './standing.js';
 
 const HEAD = 210;
 const BLENDS = { 'source-over': '보통', lighter: '더하기 (발광)', screen: '스크린', multiply: '곱하기', overlay: '오버레이', difference: '차이' };
@@ -117,12 +118,13 @@ export function createCut(app) {
     const at = (L) => { if (p) { L.props.x = Math.round(p.x); L.props.y = Math.round(p.y); } return L; };
     if (a.type === 'image') {
       const L = at(newLayer('image', { asset: a.path, start: t, end: Math.max(t + 3, C().duration), name: a.name }));
-      const isBg = /background|battle background|(^|[/_ ])bg|chapter/i.test(a.path);
+      const isBg = /background|story art|(^|[/_ ])bg|chapter/i.test(a.path);
+      if (!isBg && /^Images\/Sprites\/(Sinners|Other)\/[^/]+\/[^/]+$/.test(a.path)) { L.stand = true; L.face = -1; }
       if (isBg) { L.ay = 0.5; L.props.x = W / 2; L.props.y = H / 2; C().layers.unshift(L); st.sel = { kind: 'layer', id: L.id }; }
       else addLayer(L);
       // 크기 자동 맞춤 (배경: 화면 채우기, 스프라이트: 높이 900px 이하)
       assets.loadImage(a).then(img => {
-        const s = isBg ? Math.max(W / img.width, H / img.height) : img.height > 950 ? 900 / img.height : 1;
+        const s = isBg ? Math.max(W / img.width, H / img.height) : L.stand ? 0.55 : img.height > 950 ? 900 / img.height : 1;
         if (s !== 1) { L.props.scale = +s.toFixed(3); app.commit(); }
       }).catch(() => {});
     } else if (a.type === 'spine') {
@@ -130,7 +132,7 @@ export function createCut(app) {
       spineMgr.load(a).then(e => { const bh = e.bounds.y2 - e.bounds.y1; if (bh > 0) { L.props.scale = +(Math.min(1, 850 / bh)).toFixed(3); app.commit(); } }).catch(e => toast(e.message, 'err', 6000));
     }
     else if (a.type === 'atlas') {
-      const sk = assets.list.find(x => x.type === 'spine' && assets.findAtlasFor(x) === a);
+      const sk = (assets.byName.get(a.key) || []).find(x => x.type === 'spine');
       if (sk) return useAsset(sk, p);
       toast('아틀라스와 짝이 되는 스켈레톤(.prefab/.json/.skel) 파일을 찾을 수 없습니다', 'err'); return;
     } else if (a.type === 'audio') {
@@ -411,6 +413,16 @@ export function createCut(app) {
     // 종류별
     const ts = sec('내용');
     if (['image', 'sheet', 'spine', 'video'].includes(L.type)) ts.append(row('파일', assetField(L.asset, L.type === 'spine' ? ['spine'] : L.type === 'video' ? ['video'] : ['image'], p => { L.asset = p; app.commit(); }, { allowNone: false })));
+    if (L.type === 'image') {
+      ts.append(row('', check(L.stand, v => { L.stand = v; if (v && L.face == null) L.face = -1; app.commit(); }, '스탠딩 시트 (몸만 잘라 + 표정 합성)')));
+      const a = assets.find(L.asset); const S = L.stand && a ? sheetNow(a) : null;
+      if (S && a._imgReady && S.faces.length) {
+        const grid = h('div', { class: 'faces' });
+        grid.append(h('div', { class: 'f' + ((L.face ?? -1) === -1 ? ' on' : ''), style: { backgroundImage: `url(${faceThumb(a, -1)})` }, onclick: () => { L.face = -1; app.commit(); } }, '기본'));
+        S.faces.forEach((f, i) => grid.append(h('div', { class: 'f' + (L.face === i ? ' on' : ''), style: { backgroundImage: `url(${faceThumb(a, i)})` }, onclick: () => { L.face = i; app.commit(); } }, String(i + 1))));
+        ts.append(h('div', { class: 'small muted' }, '표정'), grid);
+      }
+    }
     if (L.type === 'sheet') ts.append(
       row('열 × 행', num(L.cols, ch(v => (L.cols = Math.max(1, v | 0))), { min: 1 }), num(L.rows, ch(v => (L.rows = Math.max(1, v | 0))), { min: 1 })),
       row('프레임 수', num(L.frames, ch(v => (L.frames = Math.max(1, v | 0))), { min: 1 })),

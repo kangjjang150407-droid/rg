@@ -4,6 +4,7 @@ import { assets } from './assets.js';
 import { spineMgr } from './spine.js';
 import { drawVfx, VFX_PRESETS } from './vfx.js';
 import { layerPropsAt, camAt } from './project.js';
+import { sheetNow, drawStanding } from './standing.js';
 
 const fontStack = (f) => (f ? `"${f}", ` : '') + '"Pretendard", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
 
@@ -45,7 +46,7 @@ export class Stage {
   _video(L, a) {
     let v = this.videos.get(L.id);
     if (!v || v._src !== a.id) {
-      v = document.createElement('video'); v.src = assets.url(a); v._src = a.id; v.muted = true; v.playsInline = true; v.preload = 'auto';
+      v = document.createElement('video'); assets.url(a).then(u => { v.src = u; }).catch(e => this._err(e.message)); v._src = a.id; v.muted = true; v.playsInline = true; v.preload = 'auto';
       v.addEventListener('seeked', () => assets.dispatchEvent(new Event('ready')));
       this.videos.set(L.id, v);
     }
@@ -58,7 +59,14 @@ export class Stage {
     const a = L.asset ? assets.find(L.asset) : null;
     switch (L.type) {
       case 'image': {
-        const img = assets.imageNow(a); if (!img) return null;
+        const img = assets.imageNow(a); if (!img) { if (a && a._err) this._err(a._err); return null; }
+        if (L.stand) {
+          const S = sheetNow(a); if (!S) return null;
+          const B = S.body;
+          ctx.translate(-(L.ax - 0.5) * B.w, -L.ay * B.h);
+          const bb = drawStanding(ctx, a, L.face ?? -1);
+          return bb ? { x: bb.x + -(L.ax - 0.5) * B.w, y: -L.ay * B.h, w: bb.w, h: bb.h } : null;
+        }
         const w = img.width, h = img.height, x = -L.ax * w, y = -L.ay * h;
         ctx.drawImage(img, x, y); return { x, y, w, h };
       }
@@ -249,9 +257,25 @@ export class Stage {
       let bright = 1;
       if (c.bright === 'dark') bright = 0.45; else if (c.bright === 'silhouette') bright = 0; else if (c.bright === 'auto' && anySpeakerOnStage && c.name !== speaking) bright = 0.5;
       ctx.save();
-      ctx.translate(c.x * W + dx, H + (c.y || 0) + dy);
       ctx.globalAlpha = alpha; ctx.filter = bright !== 1 ? `brightness(${bright})` : 'none';
       let bb = null;
+      const S = a && a.type === 'image' ? sheetNow(a) : null;
+      if (a && a.type === 'image') {
+        // 게임 스토리 스탠딩: 몸만 잘라 상반신이 크게 보이도록, 머리 높이를 맞춰 배치 + 표정 합성
+        ctx.translate(c.x * W + dx, (c.y || 0) + dy);
+        const img = assets.imageNow(a);
+        if (img && S) {
+          const faceH = S.faces[0] ? S.faces[0].h : S.body.h / 7.5;
+          const headY = S.anchor ? S.anchor.y : 0;
+          const sc = ((set.headSize || 300) / faceH) * (c.scale || 1);
+          ctx.translate(0, (set.headTop ?? 70) - headY * sc);
+          ctx.scale(sc * (c.flip ? -1 : 1), sc);
+          let fi = c.face;
+          if (fi == null || fi === '') { const fm = set.faceMap && set.faceMap[c.name]; fi = fm && c.feeling != null && fm[c.feeling] != null ? fm[c.feeling] : -1; }
+          const r = drawStanding(ctx, a, +fi);
+          if (r) bb = { x: r.x, y: r.y, w: r.w, h: r.h };
+        } else if (a._err) this._err(a._err);
+      } else ctx.translate(c.x * W + dx, H + (c.y || 0) + dy);
       if (a && a.type === 'spine') {
         const entry = spineMgr.now(a, c.atlas ? assets.find(c.atlas) : null);
         if (entry && entry.error) this._err(entry.error.message);
@@ -261,13 +285,8 @@ export class Stage {
           spineMgr.draw(ctx, c.id, entry, { anim: c.spineAnim, time: tau, loop: true });
           const b = entry.bounds; bb = { x: b.x1, y: -b.y2, w: b.x2 - b.x1, h: b.y2 - b.y1 };
         }
-      } else {
-        const img = assets.imageNow(a);
-        if (img) {
-          const s = (set.charHeight / img.height) * (c.scale || 1);
-          ctx.scale(s * (c.flip ? -1 : 1), s);
-          ctx.drawImage(img, -img.width / 2, -img.height); bb = { x: -img.width / 2, y: -img.height, w: img.width, h: img.height };
-        } else if (!a) {
+      } else if (!a || a.type !== 'image') {
+        if (!a) {
           // 이미지 없는 캐릭터: 자리표시
           ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(-160, -set.charHeight * 0.8, 320, set.charHeight * 0.8);
           ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.font = '36px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(c.name || '?', 0, -set.charHeight * 0.4);

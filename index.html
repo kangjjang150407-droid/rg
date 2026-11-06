@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- 외부 네트워크 접속 전면 차단: 이 앱은 사용자가 불러온 로컬 파일만 사용하며 게임 서버 등 외부로 어떤 요청도 보내지 않습니다. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<!-- 네트워크 허용 범위: 이 사이트(server.py 가 Drive 파일을 대신 받아 줌) + Google Drive 이미지/썸네일(lh3) + Drive API(googleapis, API 키 사용 시) 뿐.
+     게임 서버 등 그 밖의 주소로는 브라우저가 요청 자체를 차단합니다. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://lh3.googleusercontent.com; media-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' blob: data: https://lh3.googleusercontent.com https://www.googleapis.com; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
 <title>연출 메이커 — 스토리 & 스프라이트 연출 편집기</title>
 <link rel="stylesheet" href="css/app.css">
 </head>
@@ -25,42 +26,24 @@
         <hr>
         <button id="btnExportVideo">영상으로 내보내기 (.webm)</button>
         <button id="btnExportPng">현재 화면 PNG 저장</button>
+        <hr>
+        <button id="btnApiKey">Google API 키 설정 (정적 호스팅용)</button>
       </div>
     </div>
-    <button id="btnImportDir" class="accent" title="Google Drive 에서 받은 폴더를 통째로 선택">📁 에셋 폴더 불러오기</button>
-    <button id="btnImportFiles" title="개별 파일 선택">📄 파일 추가</button>
+    <span id="dlState" class="muted small"></span>
     <span class="sep"></span>
     <button id="btnUndo" title="실행취소 (Ctrl+Z)">↶</button>
     <button id="btnRedo" title="다시실행 (Ctrl+Shift+Z)">↷</button>
     <span class="sep"></span>
     <button id="btnHelp">도움말</button>
   </div>
-  <input type="file" id="inDir" webkitdirectory directory multiple hidden>
-  <input type="file" id="inFiles" multiple hidden>
   <input type="file" id="inProject" accept=".json,application/json" hidden>
 </header>
 
 <main id="workspace">
   <aside id="library" class="panel">
-    <div class="panel-head">
-      <b>에셋</b><span id="libCount" class="muted"></span>
-    </div>
-    <input id="libSearch" type="search" placeholder="검색 (예: gregor png, bgm)">
-    <div id="libTypes" class="chips">
-      <button data-t="all" class="on">전체</button>
-      <button data-t="image">이미지</button>
-      <button data-t="audio">오디오</button>
-      <button data-t="spine">Spine/VFX</button>
-      <button data-t="story">스토리</button>
-      <button data-t="video">영상</button>
-      <button data-t="font">폰트</button>
-    </div>
-    <div id="libList"></div>
-    <div id="libEmpty" class="empty">
-      <p><b>에셋이 없습니다.</b></p>
-      <p>Google Drive 폴더를 내려받은 뒤<br><b>📁 에셋 폴더 불러오기</b>로 선택하거나<br>파일을 이 창에 끌어다 놓으세요.</p>
-      <p class="muted small">모든 파일은 브라우저 안에서만 처리되며<br>어디에도 업로드되지 않습니다.</p>
-    </div>
+    <div class="panel-head"><b>Google Drive 에셋</b><span class="muted small">더블클릭: 추가 · 드래그: 배치</span></div>
+    <div id="libBody"></div>
   </aside>
 
   <section id="center">
@@ -79,15 +62,16 @@
   <div class="help">
     <h3>시작하기</h3>
     <ol>
-      <li>Google Drive 공유 폴더에서 필요한 폴더(예: <code>Images/Sprites</code>, <code>Audio</code>, <code>Text/Prefab</code>)를 내려받아 압축을 풉니다.</li>
-      <li><b>📁 에셋 폴더 불러오기</b>로 폴더를 선택합니다. (파일을 드래그&드롭해도 됩니다)</li>
-      <li>왼쪽 에셋 목록에서 원하는 파일을 화면/타임라인/속성 칸으로 끌어다 놓습니다.</li>
+      <li>왼쪽 패널은 제공된 <b>Google Drive 공유 폴더</b> 그대로입니다. 따로 내려받거나 불러올 필요가 없습니다.</li>
+      <li>위쪽 바로가기(스탠딩·배경·BGM·효과음·보이스·VFX·Spine·스토리)나 폴더를 눌러 탐색하고, 파일을 화면/타임라인/속성 칸으로 끌어다 놓거나 더블클릭합니다.</li>
+      <li>파일은 사용할 때만 Drive 에서 받아 브라우저에 캐시합니다.</li>
     </ol>
     <h3>📖 스토리 메이커</h3>
     <ul>
       <li>아래 대사 목록에서 대사를 추가/선택하고, 오른쪽에서 화자·대사·배경·BGM·효과음·스탠딩 캐릭터를 설정합니다.</li>
-      <li>이미지를 화면에 끌어다 놓으면 스탠딩 캐릭터로, 큰 배경 이미지는 Shift 를 누른 채 놓으면 배경으로 지정됩니다.</li>
-      <li>게임 스토리 JSON (<code>Text/Json/KR/KR_xxx.json</code> + <code>Text/Json/xxx.json</code>) 을 불러와 그대로 재현/편집할 수 있습니다.</li>
+      <li>스탠딩 시트(몸 + 표정 묶음 PNG)는 자동으로 몸을 잘라내고, 고른 표정을 얼굴 위치에 합성해 게임 스토리처럼 상반신 크게 표시합니다.</li>
+      <li><b>📜 게임 스토리 불러오기</b>로 Drive 의 스토리 데이터(대사·캐릭터 배치·표정·배경·BGM·효과음·보이스)를 그대로 재현/편집할 수 있습니다.</li>
+      <li>배경 이미지는 Shift 를 누른 채 화면에 놓으면 배경으로 지정됩니다.</li>
       <li>▶ 재생 중 클릭/Space 로 다음 대사, 자동 진행도 지원합니다.</li>
     </ul>
     <h3>🎬 스프라이트 연출 메이커</h3>
@@ -98,14 +82,14 @@
     </ul>
     <h3>VFX</h3>
     <ul>
-      <li>Spine 텍스트 파일(아틀라스 <code>.txt/.atlas</code> + 스켈레톤 <code>.prefab/.json/.skel</code>)과 아틀라스 PNG 를 함께 불러오면 애니메이션 레이어로 사용됩니다.</li>
+      <li>Spine 텍스트 파일(<code>Text/Prefab</code> 의 스켈레톤 + 아틀라스)은 같은 이름의 아틀라스 PNG 를 Drive 에서 자동으로 찾아 애니메이션 레이어로 재생합니다.</li>
       <li>Unity ParticleSystem 텍스트 덤프(YAML/JSON)를 VFX 레이어에 적용하면 수명/속도/크기/방출량/중력/색을 읽어 이미터로 근사 재현합니다.</li>
       <li><code>Images/Battle VFX</code> 의 파티클 PNG 를 VFX 의 텍스처로 지정할 수 있습니다.</li>
     </ul>
     <h3>단축키</h3>
     <p><kbd>Space</kbd> 재생/정지 · <kbd>Ctrl+Z</kbd>/<kbd>Ctrl+Shift+Z</kbd> 실행취소/다시실행 · <kbd>Delete</kbd> 삭제 · <kbd>K</kbd> 키프레임 · <kbd>←</kbd><kbd>→</kbd> 1프레임 이동 · <kbd>Ctrl+S</kbd> 저장 · <kbd>Ctrl+D</kbd> 복제</p>
     <h3>안전</h3>
-    <p class="muted">이 앱은 정적 웹페이지이며 외부 네트워크 요청을 보안 정책(CSP)으로 차단합니다. 게임 서버·API 에 접속하거나 데이터를 보내지 않으므로 서버에 어떤 부하도 주지 않습니다. 에셋의 저작권은 원저작자에게 있으며 개인 팬 창작 용도로만 사용하세요.</p>
+    <p class="muted">이 앱은 제공된 Google Drive 공유 폴더의 파일만 받아 씁니다. 보안 정책(CSP)으로 Drive 다운로드 주소 외의 모든 외부 요청을 차단하므로 게임 서버·API 에는 접속할 수 없고 어떤 부하도 주지 않습니다. 한 번 받은 파일은 브라우저에 캐시되어 다시 받지 않습니다. 에셋의 저작권은 원저작자에게 있으며 개인 팬 창작 용도로만 사용하세요.</p>
   </div>
 </template>
 

@@ -1,6 +1,7 @@
 // 인스펙터 공용 UI 위젯
 import { h, $ } from './util.js';
 import { assets, TYPE_LABEL } from './assets.js';
+import { driveBrowser } from './library.js';
 
 export const ICON = { image: '🖼', audio: '🔊', video: '🎞', font: '🔤', spine: '🦴', atlas: '🗺', story: '📜', particle: '✨', text: '📄', other: '📦' };
 
@@ -57,9 +58,9 @@ export function btn(label, onClick, cls = '', title = '') { return h('button', {
 // 에셋 선택 필드: 드래그&드롭 / 선택창 / 비우기
 export function assetField(ref, types, onPick, { allowNone = true } = {}) {
   const a = ref && !String(ref).startsWith('?') ? assets.find(ref) : null;
-  const missing = ref && !a;
-  const shown = a ? a.name : ref ? String(ref).replace(/^\?/, '') + (missing ? ' (없음)' : '') : '— 없음 —';
-  const v = h('div', { class: 'v' + (missing ? ' miss' : ''), title: a ? a.path : (ref || '') }, a ? (ICON[a.type] || '') + ' ' + shown : shown);
+  const missing = ref && !a && !String(ref).startsWith('?') && assets.chunks.get(assets.chunkKeyOf(String(ref)))?.loaded;
+  const shown = a ? a.name : ref ? String(ref).replace(/^\?/, '').split('/').pop() + (missing || String(ref).startsWith('?') ? ' (Drive에 없음)' : '') : '— 없음 —';
+  const v = h('div', { class: 'v' + (missing || String(ref || '').startsWith('?') ? ' miss' : ''), title: a ? a.path : (ref || '') }, a ? (ICON[a.type] || '') + ' ' + shown : shown);
   const wrap = h('div', { class: 'assetpick' }, v,
     btn('…', async () => { const r = await pickAsset(types); if (r) onPick(r.path, r); }, '', '목록에서 선택'),
     allowNone && ref ? btn('✕', () => onPick('', null), '', '비우기') : null);
@@ -81,32 +82,23 @@ export function openModal(title, body) {
 }
 export function closeModal() { $('#modal').hidden = true; }
 
-export function thumbFor(a, el) {
-  if (a.type === 'image') {
-    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { el.style.backgroundImage = `url("${assets.url(a)}")`; el.textContent = ''; io.disconnect(); } });
-    io.observe(el);
-  }
-}
+const START = { image: 'Images', audio: 'Audio', video: 'Videos', spine: 'Text/Prefab', atlas: 'Text', story: 'Text/Json', font: 'Fonts', particle: 'Text', text: 'Text' };
 
-export function pickAsset(types, title = '에셋 선택') {
+export function pickAsset(types, title = '에셋 선택', start) {
   return new Promise(resolve => {
-    const q = h('input', { type: 'search', placeholder: '검색…', style: { width: '100%' } });
-    const grid = h('div', { class: 'pick-grid' });
-    const render = () => {
-      grid.innerHTML = '';
-      const list = assets.list.filter(a => !types || types.includes(a.type)).filter(a => a.path.toLowerCase().includes(q.value.toLowerCase().trim()));
-      for (const a of list.slice(0, 240)) {
-        const th = h('div', { class: 'th' }, ICON[a.type] || '');
-        thumbFor(a, th);
-        grid.append(h('div', { class: 'it', title: a.path, onclick: () => { closeModal(); resolve(a); } }, th, h('div', {}, a.name)));
-      }
-      if (!list.length) grid.append(h('div', { class: 'muted' }, '해당하는 에셋이 없습니다. 먼저 에셋 폴더/파일을 불러오세요.'));
-      else if (list.length > 240) grid.append(h('div', { class: 'muted' }, `… 외 ${list.length - 240}개 (검색어로 좁혀주세요)`));
-    };
-    q.addEventListener('input', render);
-    openModal(title + (types ? ` (${types.map(t => TYPE_LABEL[t]).join(', ')})` : ''), h('div', {}, q, grid));
-    render(); q.focus();
-    const off = () => { resolve(null); $('#modalClose').removeEventListener('click', off); };
+    let done = false;
+    const b = driveBrowser({ start: start ?? (types ? START[types[0]] || '' : ''), types, draggable: false, compact: true, onPick: a => { if (a.type === 'audio') return; done = true; closeModal(); resolve(a); } });
+    const body = h('div', {}, b.el);
+    if (types && types.includes('audio')) body.prepend(h('div', { class: 'hint' }, '오디오: 아이콘 클릭 = 미리듣기, 이름 클릭 = 선택'));
+    openModal(title + (types ? ` (${types.map(t => TYPE_LABEL[t]).join(', ')})` : ''), body);
+    if (types && types.includes('audio')) {
+      // 오디오는 이름 클릭 시 선택
+      body.addEventListener('click', e => {
+        const row = e.target.closest('.asset'); if (!row || e.target.closest('.th')) return;
+        const a = assets.byPath.get(row.title); if (a && !done) { done = true; closeModal(); resolve(a); }
+      });
+    }
+    const off = () => { if (!done) resolve(null); $('#modalClose').removeEventListener('click', off); };
     $('#modalClose').addEventListener('click', off);
   });
 }

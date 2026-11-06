@@ -9,6 +9,7 @@ import { initLibrary } from './library.js';
 import { createStory } from './story.js';
 import { createCut } from './cut.js';
 import { row, num, color, check, select, text, assetField, openModal } from './ui.js';
+window.__assets = assets; // 디버깅용
 
 const LS_KEY = 'ldm.project.v1';
 
@@ -32,6 +33,7 @@ app.project = loadSaved();
 const history = new History(() => app.project, (p) => { app.project = p; app.refresh(); save(); });
 
 const modes = { story: createStory(app), cut: createCut(app) };
+app.modes = modes;
 const mode = () => modes[app.project.mode] || modes.story;
 
 // ── 저장 ──
@@ -124,7 +126,7 @@ window.addEventListener('keydown', e => {
 function saveFile() {
   history.commit(); save();
   download((app.project.name || 'project').replace(/[\\/:*?"<>|]/g, '_') + '.ldm.json', JSON.stringify(app.project, null, 1));
-  toast('프로젝트 저장됨 (에셋 파일은 포함되지 않으며, 다시 열 때 같은 에셋 폴더를 불러오면 자동 연결됩니다)', 'ok', 5000);
+  toast('프로젝트 저장됨 (Drive 파일 경로로 저장되어 다시 열면 자동 연결됩니다)', 'ok', 5000);
 }
 $('#btnSave').onclick = saveFile;
 $('#btnNew').onclick = () => {
@@ -142,13 +144,26 @@ $('#inProject').onchange = async e => {
     reportMissing();
   } catch (err) { toast('열기 실패: ' + err.message, 'err'); }
 };
-function reportMissing() {
+function projectRefs() {
   const refs = new Set();
   const s = JSON.stringify(app.project);
   for (const m of s.matchAll(/"(?:asset|atlas|bg|bgm|sfx|voice|texture)":"([^"#?][^"]*)"/g)) refs.add(m[1]);
-  const miss = [...refs].filter(r => !assets.find(r));
-  if (miss.length) toast(`연결되지 않은 에셋 ${miss.length}개 — 에셋 폴더를 불러오면 자동으로 연결됩니다`, 'err', 5000);
+  for (const m of s.matchAll(/"sfxMore":\[([^\]]*)\]/g)) for (const x of m[1].matchAll(/"([^"]+)"/g)) refs.add(x[1]);
+  return [...refs];
 }
+async function reportMissing() {
+  const refs = projectRefs();
+  await assets.ensureFor(refs);
+  const miss = refs.filter(r => !assets.byPath.get(r));
+  if (miss.length) toast(`Drive 에서 찾을 수 없는 파일 ${miss.length}개`, 'err', 5000);
+  app.refresh();
+}
+$('#btnApiKey').onclick = () => {
+  const cur = localStorage.getItem('ldm.apiKey') || '';
+  const v = prompt('server.py 없이(GitHub Pages 등) 오디오/스토리/Spine 을 쓰려면 Google Drive API 키가 필요합니다.\n(Google Cloud Console → API 및 서비스 → 사용자 인증 정보 → API 키, Drive API 사용 설정)\n\nserver.py 로 실행 중이면 필요 없습니다.', cur);
+  if (v == null) return; if (v.trim()) localStorage.setItem('ldm.apiKey', v.trim()); else localStorage.removeItem('ldm.apiKey');
+  toast('저장했습니다. 새로고침 후 적용됩니다.');
+};
 $('#btnUndo').onclick = () => history.undo();
 $('#btnRedo').onclick = () => history.redo();
 $('#btnHelp').onclick = () => openModal('도움말', $('#helpTpl').content.cloneNode(true));
@@ -201,11 +216,19 @@ assets.addEventListener('ready', () => {
   clearTimeout(app._readyT); app._readyT = setTimeout(() => { if (!app.exporting) { app.refreshInspector(); if (app.project.mode === 'cut') app.refreshBottom(); } }, 250);
 });
 assets.addEventListener('fonts', () => app.refreshInspectorSoon());
+assets.addEventListener('change', () => { clearTimeout(app._chgT); app._chgT = setTimeout(() => { if (!app.exporting) app.refreshInspector(); }, 300); });
 
+const firstRun = !localStorage.getItem(LS_KEY);
 initLibrary(app);
 setMode(app.project.mode || 'story');
 history.reset();
 requestAnimationFrame(frame);
+assets.init().then(async () => {
+  if (!assets.proxy) toast(localStorage.getItem('ldm.apiKey') ? 'server.py 없이 실행 중: Drive API 키로 파일을 받습니다' : '⚠ server.py 없이 실행 중: Drive 의 이미지만 쓸 수 있습니다. 오디오·스토리 데이터·Spine 은 "python3 server.py" 로 실행하세요.', 'err', 9000);
+  await reportMissing();
+  // 처음 실행: Drive 의 1장 첫 스토리를 예시로 불러오기
+  if (firstRun && app.project.story.lines.length <= 1 && !app.project.story.lines[0].text) await modes.story.importChapter('1D101A', 'KR');
+}).catch(e => toast('Drive 목록을 불러오지 못했습니다: ' + e.message, 'err', 8000));
 
 if (!window.spine) toast('Spine 런타임 로드 실패 — Spine 애니메이션을 사용할 수 없습니다', 'err');
 if (!localStorage.getItem('ldm.seenHelp')) { localStorage.setItem('ldm.seenHelp', '1'); setTimeout(() => $('#btnHelp').click(), 300); }
