@@ -14,8 +14,8 @@ function filmKit(scene, warp, end) {
 
   // 칼과 칼이 맞부딪히는 순간의 공통 이펙트
   const clash = (t, p, s = 1, o = {}) => {
-    fx.sparks(t, p, 55 * s | 0, 15 * s, HOT, { size: 1.5, drag: 4 }); fx.sparks(t, p, 22 * s | 0, 7, o.col || GOLD, { life: 1.6, size: 1.2, drag: 2 }); fx.flare(t, p, 3.6 * s, new THREE.Color(1, .36, .1), .14);
-    if (s >= 1) fx.spike(t, p, 1.15 * s, o.col || GOLD, { n: 20 }); fx.light(t, p, HOT, 34 * s, 9); shake(t, .13 * s, 7); punch(t, .07 * s); SHOCK.push([t, p, .45 * s]); if (!o.mute) snd(t, o.snd || HITS[hi++ % HITS.length], o.g ?? .75);
+    fx.sparks(t, p, 20 * s | 0, 15 * s, HOT, { size: 1.05, drag: 4 }); fx.sparks(t, p, 12 * s | 0, 7, o.col || GOLD, { life: 1.6, size: .9, drag: 2 }); fx.flare(t, p, 2.6 * s, new THREE.Color(1, .4, .1), .12);
+    fx.impact(t, p, s, o.col || GOLD); if (s >= 1) fx.spike(t, p, 1.15 * s, o.col || GOLD, { n: 20 }); fx.light(t, p, HOT, 17 * s, 9); shake(t, .13 * s, 7); punch(t, .07 * s); SHOCK.push([t, p, .45 * s]); if (!o.mute) snd(t, o.snd || HITS[hi++ % HITS.length], o.g ?? .75);
   };
   const dust = (t, x, s = 1) => fx.smoke(t, V(x, 0, 0), 9, 4 * s, 1 * s, { col: new THREE.Color(.17, .18, .21), life: .9, int: .6 });
   const avg = (a, t, h = 1) => { const p = V(); for (let i = -3; i <= 3; i++) p.add(a.mid(clamp(t + i * .03, 0, end), h)); return p.divideScalar(7); }, mid = (t, h = 1) => avg(A, t, h).lerp(avg(B, t, h), .5);
@@ -24,7 +24,7 @@ function filmKit(scene, warp, end) {
     const ci = CAMS.findIndex(c => t < c[1]), cut = ci < 0 ? CAMS.length - 1 : ci, c = CAMS[cut], cam = c[2](clamp((t - c[0]) / (c[1] - c[0])), t); let a = .006, f = 0, white = 0, flash = 0;
     for (const [s, m, d] of SHAKE) if (t >= s && t < s + 3) a += m * Math.exp(-(t - s) * d); for (const [s, m, d] of PUNCH) if (t >= s && t < s + 2) f += m * Math.exp(-(t - s) * d); for (const [s, m, d] of WHITE) if (t >= s) white = Math.max(white, m * Math.exp(-(t - s) * d)); for (const [s, m] of lightning) if (t >= s) flash = Math.max(flash, m * Math.exp(-(t - s) * 9) * (.7 + .3 * Math.sin((t - s) * 90)));
     const n = k => noise1(t * 21 + k * 37) + .5 * noise1(t * 43 + k * 91), hand = k => noise1(t * .9 + k * 13) * .035, im = IMP.find(i => t >= i[0] && t < i[1]);
-    return { cam, cut, shake: V(n(1) * a * .7 + hand(1), n(2) * a * .7 + hand(2), n(3) * a * .4), roll: n(4) * a * .35, punch: f, white, flash, imp: im ? im[2] : 0, lines: 0, rad: Math.min(.18, f * .55), red: 0, split: 0, des: 0, fade: 1 };
+    return { cam, cut, shake: V(n(1) * a * .7 + hand(1), n(2) * a * .7 + hand(2), n(3) * a * .4), roll: n(4) * a * .35, punch: f, white, flash, imp: im ? im[2] : 0, lines: 0, rad: Math.min(.09, f * .35), red: 0, dim: .34 + .3 * Math.max(0, ...SHOCK.map(([s]) => t >= s && t < s + 2 ? Math.exp(-(t - s) * 2.2) : 0)), split: 0, des: 0, fade: 1 };
   };
   return { A, B, fx, EV, SHAKE, PUNCH, SHOCK, IMP, WHITE, snd, shake, punch, JH, HITS, X, Y, P, F, clash, dust, avg, mid, base, warp };
 }
@@ -113,7 +113,7 @@ function buildFilm(scene) {
   IMP.push([18, 18.07, 1], [18.07, 18.14, 2], [18.14, 18.22, 3], [18.22, 18.28, 1], [18.28, 18.33, 2]); snd(17.94, '1_1-1', 1); snd(18, '7_4-1', 1); const c5 = V(-8.3, 1.2, .1); fx.lance(18, V(-3.4, 3, .2), V(-13, -.6, .2), .5, PEACH, { life: .4 }); fx.arc(18, c5, X(2.6, .2), Y(1.6, .2), 2.6, 7.4, GOLD, { th: .4 }); snd(18, 'z3_2-1', .9);
   P(A, 18.34, -8.3, 0); P(B, 18.34, -8.3, 0); P(A, 18.5, -4.7, 0, 'snap'); P(B, 18.5, -12.0, 0, 'snap'); F(A, 18.34, 'low', 1, { pop: .25 }); F(B, 18.34, 'jrlow', -1, { pop: .2 }); fx.jarc(18.36, V(-9.6, 1.4, .3), X(-3.4, -.1), Y(2.3, -.1), 2.4, 8, { life: .9 }); fx.lance(18.38, V(-1.6, 4.6, .4), V(-14.6, -1.6, .4), .42, PEACH, { life: 1 }); fx.hline(18.36, V(-3, 1.2, .3), -1, 14, .9, .6); snd(18.36, 'z3_2-2', 1); snd(18.4, 'z1_1', .8);
   fx.pillar(18.36, V(-8.3, 0, 0), 14, 1.0, CRIM, 1.35); fx.lance(18.36, V(-1.2, 5.4, .5), V(-15.5, -2.6, .5), .55, CRIM, { life: 1.1, sparks: 60 }); fx.spike(18.36, c5, 3.4, PEACH, { n: 120, sp: 22, life: .5 }); fx.jarc(18.36, c5, X(-4.6, -.1), Y(2.4, -.1), 3, 9, { th: .4, life: .9 }); fx.smoke(18.4, V(-8.3, 0, 0), 50, 13, 2.6, { flat: 1.1, life: 2.6, drag: 2.2, col: new THREE.Color(.17, .175, .2) }); fx.toonRocks(18.38, V(-8.3, 0, 0), 70, 17, .7, { area: 2, life: 3 }); fx.ring(18.36, V(-8.3, 0, 0), 15, LIME, 1);
-  snd(18.35, '7_4-2', 1); snd(18.36, '4_3-3', 1); snd(18.36, 'boom', 1); shake(18.36, .7, 2.4); SHOCK.push([18.36, c5, 1.6]); WHITE.push([18.34, .6, 13]); fx.light(18.4, V(-8.3, 2, 1), PEACH, 150, 2.4); fx.streak(18.4, V(-9, 0, 0), 4.5, -1, 1.2); fx.streak(18.4, V(-8, 0, 0), 4, 1, 1);
+  snd(18.35, '7_4-2', 1); snd(18.36, '4_3-3', 1); snd(18.36, 'boom', 1); shake(18.36, .7, 2.4); SHOCK.push([18.36, c5, 1.6]); WHITE.push([18.34, .6, 13]); fx.light(18.4, V(-8.3, 2, 1), PEACH, 60, 2.6); fx.streak(18.4, V(-9, 0, 0), 4.5, -1, 1.2); fx.streak(18.4, V(-8, 0, 0), 4, 1, 1);
 
   // ── 8. 정적, 뒤늦은 참격, 미네의 최후 (19.2–27.4)
   snd(19.4, 'cloth-2', .7);

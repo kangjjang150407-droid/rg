@@ -6,10 +6,12 @@
     const cv = $('cv'), R = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: CAP }); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.NoToneMapping; R.outputColorSpace = THREE.LinearSRGBColorSpace;
     U.uNoise.value = makeNoiseTexture(); await loadSprites(); await loadBackdrop();
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(45, 16 / 9, .1, 700), post = new Post(R), world = new World(scene, R), movie = buildMovie(scene), END = movie.end, POSTER = movie.poster; let W = 1280, H = 720, last = -1, cut = -1;
+    // 이펙트가 또렷하게 보이도록 배우 뒤의 배경만 어둡게 누르는 막
+    const dim = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { k: { value: 0 } }, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float k; void main(){gl_FragColor=vec4(.004,.004,.006,k);}' })); dim.frustumCulled = false; dim.renderOrder = .5; scene.add(dim);
     const size = (w, h) => { W = w; H = h; R.setPixelRatio(1); R.setSize(w, h, false); cam.aspect = w / h; post.size(w, h); };
     const draw = t => {
       const gt = clamp(t, 0, END - .001), { film, i: clip, t: lt } = movie.at(gt), W1 = film.warp; t = lt; for (const f of movie.films) if (f !== film) f.A.g.visible = f.B.g.visible = f.fx.g.visible = false; film.A.g.visible = film.B.g.visible = true;
-      const s = film.state(t), C = s.cam, cutId = clip * 1000 + s.cut; U.uT.value = W1.at(t); U.uTime.value = W1.at(t) * .7 + gt * .3; U.uFlash.value = s.flash; U.uRed.value = s.red;
+      const s = film.state(t), C = s.cam, cutId = clip * 1000 + s.cut; U.uT.value = W1.at(t); U.uTime.value = W1.at(t) * .7 + gt * .3; U.uFlash.value = s.flash; dim.visible = !s.imp; dim.material.uniforms.k.value = Math.min(.68, s.dim); U.uRed.value = s.red;
       cam.up.set(0, 1, 0); cam.position.copy(C.p).add(s.shake); cam.position.y = Math.max(.12, cam.position.y); cam.lookAt(C.l.clone().addScaledVector(s.shake, .4)); cam.rotateZ(C.r + s.roll); cam.fov = C.f * (1 - s.punch); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
       const lights = film.fx.activeLights(t); film.fx.update(t); film.A.update(t, cam, { ...s.A, lights }); film.B.update(t, cam, { ...s.B, lights });
       const auraL = []; if (s.B.glow > .6 && !s.B.hide) auraL.push({ p: film.B.mid(t).add(V(0, .3, .8)), c: s.red > .5 ? CRIM : LIME, i: s.B.glow * 5 }); if (s.A.glow > .5 && !s.A.hide) auraL.push({ p: film.A.mid(t).add(V(0, .3, .8)), c: GOLD, i: s.A.glow * 5 });
@@ -17,8 +19,8 @@
       world.update(cam, C.l.clone().setY(0), W1.rate(t), [...lights, ...auraL].slice(0, 4)); scene.updateMatrixWorld();
       if (!s.imp) { const m = world.setReflection(cam, post.ref); world.ground.visible = false; world.rain.visible = false; R.setRenderTarget(post.ref); R.render(scene, m); world.ground.visible = true; world.rain.visible = true; R.shadowMap.autoUpdate = false; }
       const u = post.u; let i = 0; u.uSh.value.forEach(q => q.set(0, 0, 0, 0)); for (const [st, p, a] of film.SHOCK) { const g = t - st; if (g >= 0 && g < .7 && i < 4) { const q = p.clone().project(cam); if (q.z < 1) u.uSh.value[i++].set(q.x * .5 + .5, q.y * .5 + .5, (1 - Math.exp(-g * 5)) * 1.1, a * Math.exp(-g * 6)); } }
-      u.uRad.value = s.rad; u.uLines.value = s.lines; u.uImp.value = s.imp; u.uWhite.value = Math.min(.92, s.white); u.uFade.value = s.fade; u.uTm.value = t; u.uSplit.value = s.split; u.uDes.value = s.des; u.uCA.value = .0015 + s.rad * .015 + s.punch * .02; u.uMB.value = s.imp ? 0 : .5; u.uBar.value = Math.max(0, .5 - (W / H) / 2.2 / 2);
-      post.render(scene, cam, { cut: cutId !== cut || Math.abs(gt - last) > .12 || gt < last }); R.shadowMap.autoUpdate = true; cut = cutId; last = gt;
+      u.uRad.value = s.rad; u.uLines.value = s.lines; u.uImp.value = s.imp; u.uWhite.value = Math.min(.4, s.white * .42); u.uFade.value = s.fade; u.uTm.value = t; u.uSplit.value = s.split; u.uDes.value = s.des; u.uCA.value = .0015 + s.rad * .015 + s.punch * .02; u.uMB.value = s.imp ? 0 : .32; u.uBar.value = Math.max(0, .5 - (W / H) / 2.2 / 2);
+      post.render(scene, cam, { imp: s.imp, src: lights[0], cut: cutId !== cut || Math.abs(gt - last) > .12 || gt < last }); R.shadowMap.autoUpdate = true; cut = cutId; last = gt;
     };
     window.FILM = { draw, size, END, EV: movie.EV, clips: movie.clips, info: R.info };
     if (CAP) { document.body.className = 'cap'; size(+Q.get('w') || 1280, +Q.get('h') || 720); draw(0); window.READY = true; return; }

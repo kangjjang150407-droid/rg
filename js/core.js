@@ -47,7 +47,7 @@ function track(keys, t) {
 }
 
 // 타일링 fbm 노이즈 텍스처 (R: 부드러운 fbm, G: 능선형, B: 세포형, A: 고주파)
-function makeNoiseTexture(N = 256) {
+function makeNoiseTexture(N = 512) {
   const rng = makeRng(7), lat = {};
   const grid = p => lat[p] || (lat[p] = Float32Array.from({ length: p * p }, rng));
   const vn = (x, y, p) => {
@@ -67,9 +67,9 @@ function makeNoiseTexture(N = 256) {
   const D = new Uint8Array(N * N * 4);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const u = x / N, v = y / N; let f = 0, r = 0, a = .5, h = 0;
-    for (let o = 0, p = 4; o < 6; o++, p *= 2) { const n = vn(u, v, p); f += n * a; r += (1 - Math.abs(n * 2 - 1)) * a; if (o > 2) h += n * a * 6; a *= .5; }
+    for (let o = 0, p = 4; o < 7; o++, p *= 2) { const n = vn(u, v, p); f += n * a; r += (1 - Math.abs(n * 2 - 1)) * a; if (o > 2) h += n * a * 6; a *= .5; }
     const k = (x + y * N) * 4;
-    D[k] = clamp((f - .22) * 1.8) * 255; D[k + 1] = clamp(r * r * 1.1) * 255; D[k + 2] = clamp(cell(u, v)) * 255; D[k + 3] = clamp(h / 1.5) * 255;
+    D[k] = clamp((f - .22) * 1.8) * 255; D[k + 1] = clamp(r * r * 1.1) * 255; D[k + 2] = clamp(cell(u, v)) * 255; D[k + 3] = clamp((h / 1.5 - .24) * 4.2 + .5) * 255;
   }
   const t = new THREE.DataTexture(D, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
