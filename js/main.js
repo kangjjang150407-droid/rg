@@ -27,7 +27,7 @@
 
     // 화면 크기와 성능에 맞춰 해상도를 자동 조절
     let q = 1, slow = 0, ctx, buf, src, playing = false, t0 = 0, at = 0, muted = false, poster = true, gain; /* poster: 재생 전과 종료 후에는 대표 장면을 보여 준다 */ const stage = $('stage');
-    const fit = () => { const r = stage.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 3); let w = r.width * d * q; w = clamp(w, 1280 * q, 2560); size(Math.round(w / 2) * 2, Math.round(w / 32 * 9) * 2); draw(poster ? POSTER : at); };
+    const fit = () => { const r = stage.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 3); let w = r.width * d * q; w = clamp(w, 1280 * q, SMALL ? 1920 : 2560); size(Math.round(w / 2) * 2, Math.round(w / 32 * 9) * 2); draw(poster ? POSTER : at); };
     const now = () => ctx ? ctx.currentTime : performance.now() / 1000;
     const stopSrc = () => { try { src?.stop(); } catch { } src = null; };
     const play = async from => {

@@ -8,7 +8,7 @@
 
 - 화면 클릭 또는 스페이스바: 재생/일시정지
 - 슬라이더: 구간 이동
-- 기기 성능이 부족하면 해상도를 자동으로 낮춥니다.
+- 최대 2560×1440으로 그립니다. 기기 성능이 부족하면 무거운 효과를 먼저 줄이고, 그래도 느리면 해상도를 낮춥니다.
 
 ## 구성
 
@@ -39,6 +39,8 @@
 
 ```bash
 python3 tools/extract.py <GIF 폴더> <프레임 폴더>            # GIF 고유 프레임 추출
+pip install ncnn scipy pillow numpy   # 업스케일 도구
+export SR_MODEL=<모델 폴더>            # realesrgan-ncnn-py 패키지 안의 models 폴더
 python3 tools/build_sprites.py <이미지 폴더> <미네 프레임> <자로 프레임>   # 업스케일 후 내장
 python3 tools/build_bg.py <배경 이미지>                      # 배경 내장
 node tools/render.mjs <three 폴더> out.mp4 --w 1920 --h 1080  # 프레임 단위 영상 렌더링

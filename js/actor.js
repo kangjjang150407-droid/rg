@@ -1,9 +1,10 @@
 // 2.5D 스프라이트 배우: 포즈 전환, 스쿼시, 잔상, 림 라이트, 소멸
 const PX = 128; // 원본 128픽셀 = 1미터
 const TEX = {};
+const SMALL = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600; // 휴대폰: 메모리를 아끼려고 그림과 해상도를 조금 줄인다
 function loadSprites() {
   return Promise.all(Object.entries(SPRITES).map(([n, s]) => new Promise((ok, no) => {
-    const im = new Image(); im.onload = () => { const t = new THREE.Texture(im); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; TEX[n] = t; delete s.d; ok(); };
+    const im = new Image(); im.onload = () => { let src = im; if (SMALL) { src = document.createElement('canvas'); src.width = Math.round(im.width * .6); src.height = Math.round(im.height * .6); const x = src.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, src.width, src.height); } const t = new THREE.Texture(src); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; TEX[n] = t; delete s.d; ok(); };
     im.onerror = () => no(new Error('스프라이트를 불러오지 못했습니다: ' + n)); im.src = 'data:image/webp;base64,' + s.d;
   })));
 }
