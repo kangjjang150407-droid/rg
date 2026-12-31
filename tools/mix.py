@@ -29,25 +29,31 @@ for e in J["ev"]:
     if e["n"] in SYN: a, k = SYN[e["n"]]; put(fx, e["t"], a / np.abs(a).max(), e["g"] * k)
     else: put(fx, e["t"], sample(e["n"]), e["g"] * .62)
     if e["g"] >= .95 and e["n"][0] in "2467": put(fx, e["t"], boom(1.5), .3)
-# 음악 바탕: 150bpm, 정적 구간에서는 북이 멈춘다
-t = np.arange(N) / SR; env = np.interp(t, [0, 1.5, 4.8, 5.6, 9.2, 10.6, 11.3, 11.6, 14.8, 15.3, 16.8, 17.2, 17.95, 18, 18.35, 19.4, 20.6, 21, 22.8, 25], [0, .5, .8, 1, 1, .7, .35, 1, .9, 1, 1.1, .5, .9, 0, 1, .3, .3, .6, .4, 0])
+# 음악 바탕: 150bpm. 편집 구간마다 원래 연출의 시간축으로 바꿔 세기를 정하고, 정적 구간에서는 북이 멈춘다
+C = J["clips"]; ENV = [([0, 1.5, 4.8, 5.6, 9.2, 10.6, 11.3, 11.6, 14.8, 15.3, 16.8, 17.2, 17.95, 18, 18.35, 19.4, 20.6, 21, 22.8, 25], [0, .5, .8, 1, 1, .7, .35, 1, .9, 1, 1.1, .5, .9, 0, 1, .3, .3, .6, .4, 0]),
+    ([0, 1.1, 1.5, 2, 2.1, 6.75, 6.85, 7.35, 9.7, 9.8, 10.46, 11, 11.3, 13.5, 13.7, 13.95, 18.8, 18.9, 19.3, 20, 22], [.5, .7, .3, .3, 1, 1, .45, 1, .95, .6, 1, .8, 1.1, 1.1, .6, 1.1, 1.15, .5, 1.1, .4, 1])]
+ON = [[(4.8, 9.2), (11.6, 14.8), (15.4, 17.2)], [(2.1, 6.75), (7.35, 9.7), (11.3, 13.5), (13.95, 15.45), (16.1, 18.8)]]
+def clip(s): c = [c for c in C if s >= c["s"]][-1]; return c["f"], c["a"] + s - c["s"]
+t = np.arange(N) / SR; env = np.zeros(N)
+for c in C: m = t >= c["s"]; env[m] = np.interp(c["a"] + t[m] - c["s"], *ENV[c["f"]])
+env = np.convolve(env, np.ones(960) / 960, "same")
 dr = sum(np.sin(2 * np.pi * f * t + np.sin(2 * np.pi * .3 * t) * d) * a for f, d, a in [(36.7, .6, .5), (55, 1.1, .3), (73.4, 1.7, .22), (110.2, 2.3, .07), (116.5, 2.9, .05)]); bed += (dr * env * .16)[:, None]
-q = .1; k = 0
-while k * q < 22.4:
-    s = k * q; b = k % 16; on = 4.8 <= s < 9.2 or 11.6 <= s < 14.8 or 15.4 <= s < 17.2
-    if on:
-        if b in (0, 6, 8, 14) or (s > 12 and b in (3, 11)): put(bed, s, taiko(1 if b in (0, 8) else 1.35), .42 if b in (0, 8) else .27)
+for k in range(int(J["end"] * 10)):
+    s = k * .1; b = k % 16; f, u = clip(s + 1e-6)
+    if any(p <= u < q for p, q in ON[f]):
+        if b in (0, 6, 8, 14) or ((f or u > 12) and b in (3, 11)): put(bed, s, taiko(1 if b in (0, 8) else 1.35), .42 if b in (0, 8) else .27)
         if b % 2 == 0: put(bed, s, hat(), .055 if b % 4 else .09)
-    elif s < 4.8 and k % 8 == 0 and s > .7: put(bed, s, taiko(.85), .22 + s * .03)
-    elif 17.2 <= s < 17.95 and k % 3 == 0: put(bed, s, taiko(.8), .34)  # 심장 박동
-    elif 19.6 < s < 20.6 and k % 10 == 0: put(bed, s, taiko(.7), .25)
-    k += 1
-for a, b in [(3.9, 4.86), (11.0, 11.6), (15.0, 15.45), (17.2, 17.96), (20.2, 20.62)]:  # 상승음
-    n = int((b - a) * SR); u = np.arange(n) / n; x = rng.normal(size=n); x = (x - lp(x, 900)) * u ** 3; put(bed, a, x, .12); put(bed, a, np.sin(2 * np.pi * np.cumsum(120 + 500 * u ** 2) / SR) * u ** 3, .07)
+    elif f == 0 and .7 < u < 4.8 and k % 8 == 0: put(bed, s, taiko(.85), .22 + u * .03)
+    elif f == 0 and 17.2 <= u < 17.95 and k % 3 == 0: put(bed, s, taiko(.8), .34)  # 심장 박동
+    elif f == 1 and u > 19.9 and k % 5 == 0: put(bed, s, taiko(.8), .2 + (u - 19.9) * .08)  # 숨 고르기에서 점점 커지는 박동
+    elif f == 0 and 19.6 < u < 20.6 and k % 10 == 0: put(bed, s, taiko(.7), .25)
+def at(f, u): return next(c["s"] + u - c["a"] for c in C if c["f"] == f and c["a"] <= u < c["b"])
+for f, a, b in [(0, 3.9, 4.86), (0, 11.0, 11.6), (0, 17.2, 17.96), (0, 20.2, 20.62), (1, .5, 1.15), (1, 6.85, 7.34), (1, 9.85, 10.46), (1, 13.3, 13.95), (1, 18.85, 19.3), (1, 21.1, 21.98)]:  # 상승음
+    n = int((b - a) * SR); u = np.arange(n) / n; x = rng.normal(size=n); x = (x - lp(x, 900)) * u ** 3; put(bed, at(f, a), x, .12); put(bed, at(f, a), np.sin(2 * np.pi * np.cumsum(120 + 500 * u ** 2) / SR) * u ** 3, .07)
 # 공간감: 지수 감쇠 잔향
-ir = rng.normal(size=(int(1.7 * SR), 2)) * np.exp(-T(1.7) * 4.2)[:, None]; ir = lp(ir, 4500); ir[:int(.018 * SR)] = 0; ir /= np.sqrt((ir ** 2).sum(0)); L = 1 << 21
+ir = rng.normal(size=(int(1.7 * SR), 2)) * np.exp(-T(1.7) * 4.2)[:, None]; ir = lp(ir, 4500); ir[:int(.018 * SR)] = 0; ir /= np.sqrt((ir ** 2).sum(0)); L = 1 << int(np.ceil(np.log2(N + len(ir))))
 wet = np.fft.irfft(np.fft.rfft(fx, L, axis=0) * np.fft.rfft(ir, L, axis=0), L, axis=0)[:N]
-m = fx + wet * .2 + bed; m[int(18.0 * SR):int(18.33 * SR)] *= np.linspace(1, .25, int(18.33 * SR) - int(18.0 * SR))[:, None]
+m = fx + wet * .2 + bed; q = int(at(0, 18.0) * SR); w = int(.33 * SR); m[q:q + w] *= np.linspace(1, .25, w)[:, None]
 pk = np.maximum.reduceat(np.abs(m).max(1), np.arange(0, N, 480)); g = 1 / np.maximum(1, pk / .8) ; g = np.minimum(g, np.minimum(np.roll(g, -1), np.roll(g, 1))); gs = np.interp(np.arange(N), np.arange(len(g)) * 480 + 240, g)
 m = np.tanh(m * gs[:, None] * 1.15) ; m *= .93 / np.abs(m).max(); m[-int(.4 * SR):] *= np.linspace(1, 0, int(.4 * SR))[:, None]
 print("최대", np.abs(m).max().round(3), "RMS", np.sqrt((m ** 2).mean()).round(3), "신호", len(J["ev"]))

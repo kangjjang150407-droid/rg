@@ -7,7 +7,7 @@ pg.on('console', m => /error|warn/.test(m.type()) && !/GPU stall|swiftshader/i.t
 await pg.route('**/cdn.jsdelivr.net/**', q => q.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: readFileSync(path.join(three, 'build', path.basename(new URL(q.request().url()).pathname))) }));
 await pg.goto(`http://localhost:${srv.address().port}/index.html?cap&w=${W}&h=${H}`); await pg.waitForFunction('window.READY', null, { timeout: 120000 });
 const grab = (t, q = .93) => pg.evaluate(([t, q]) => { FILM.draw(t); return document.getElementById('cv').toDataURL('image/jpeg', q).slice(23); }, [t, q]).then(s => Buffer.from(s, 'base64'));
-if (o('events')) writeFileSync(o('events'), await pg.evaluate('JSON.stringify({end:FILM.END,ev:FILM.EV})'));
+if (o('events')) writeFileSync(o('events'), await pg.evaluate('JSON.stringify({end:FILM.END,ev:FILM.EV,clips:FILM.clips})'));
 if (o('shots')) { let i = 0; for (const t of o('shots').split(',').map(Number)) { await grab(Math.max(0, t - 1 / 60)); const s = Date.now(); writeFileSync(`${out}/s${String(i++).padStart(2, '0')}.jpg`, await grab(t)); if (i < 3) console.log(t, Date.now() - s, 'ms'); } }
 else if (out !== '-') {
   const end = +o('to', await pg.evaluate('FILM.END')), from = +o('from', 0), n0 = Math.round(from * fps), n1 = Math.round(end * fps), ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', fps, '-i', '-', '-c:v', 'libx264', '-crf', '16', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', out], { stdio: ['pipe', 'inherit', 'inherit'] });

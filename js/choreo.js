@@ -2,9 +2,10 @@
 const END = 25.2;
 const WARP = new TimeWarp([[0, .55], [2, .4], [3.9, .5], [4.6, 1], [5.58, 1], [5.61, .04], [5.74, .06], [5.8, .3], [6.35, .3], [6.42, 1], [8.33, 1], [8.36, .05], [8.5, .05], [8.55, 1], [9.2, 1], [9.22, .05], [9.32, .06], [9.36, 1], [10.6, 1], [10.75, .16], [11.2, .13], [11.36, 1.1], [11.62, 1], [11.64, .08], [11.72, .1], [11.78, 1], [13.45, 1], [13.48, .1], [13.58, .1], [13.62, 1], [14.68, 1], [14.7, .06], [14.82, .1], [14.88, 1], [15.4, .6], [16.75, .6], [16.8, 1], [17.15, 1], [17.25, .14], [17.9, .1], [18, .04], [18.34, .04], [18.4, 1], [19.0, .8], [19.5, .22], [20.6, .16], [20.66, 1], [21.4, .7], [25.2, .5]], END + 1);
 
-function buildFilm(scene) {
-  const A = new Actor(scene, { col: GOLD }), B = new Actor(scene, { col: LIME, ghost: PEACH }), fx = new VFX(scene, WARP);
-  const EV = [], SHAKE = [], PUNCH = [], SHOCK = [], IMP = [], LINES = [], WHITE = [];
+// 연출 도구 모음: 배우 두 명, 이펙트, 신호 목록과 공통 함수
+function filmKit(scene, warp, end) {
+  const A = new Actor(scene, { col: GOLD }), B = new Actor(scene, { col: LIME, ghost: PEACH }), fx = new VFX(scene, warp);
+  const EV = [], SHAKE = [], PUNCH = [], SHOCK = [], IMP = [], WHITE = [];
   const snd = (t, n, g = 1) => EV.push({ t, n, g }), shake = (t, a, d = 5) => SHAKE.push([t, a, d]), punch = (t, a, d = 9) => PUNCH.push([t, a, d]);
   const JH = ['z1_1', 'z3_1', 'z3_2-1', 'z4_1-2', 'zp_1', 'zp_2']; // 자로 전용 효과음
   const HITS = ['1_1-2', '2_1', '1_2', '4_2', '6_3-1', '4_3-1', '4_3-2']; let hi = 0;
@@ -17,7 +18,19 @@ function buildFilm(scene) {
     if (s >= 1) fx.spike(t, p, 1.15 * s, o.col || GOLD, { n: 20 }); fx.light(t, p, HOT, 34 * s, 9); shake(t, .13 * s, 7); punch(t, .07 * s); SHOCK.push([t, p, .45 * s]); if (!o.mute) snd(t, o.snd || HITS[hi++ % HITS.length], o.g ?? .75);
   };
   const dust = (t, x, s = 1) => fx.smoke(t, V(x, 0, 0), 9, 4 * s, 1 * s, { col: new THREE.Color(.17, .18, .21), life: .9, int: .6 });
+  const avg = (a, t, h = 1) => { const p = V(); for (let i = -3; i <= 3; i++) p.add(a.mid(clamp(t + i * .03, 0, end), h)); return p.divideScalar(7); }, mid = (t, h = 1) => avg(A, t, h).lerp(avg(B, t, h), .5);
+  // 카메라 컷, 흔들림, 번쩍임처럼 모든 구간이 같은 방식으로 계산하는 상태
+  const base = (t, CAMS, lightning) => {
+    const ci = CAMS.findIndex(c => t < c[1]), cut = ci < 0 ? CAMS.length - 1 : ci, c = CAMS[cut], cam = c[2](clamp((t - c[0]) / (c[1] - c[0])), t); let a = .006, f = 0, white = 0, flash = 0;
+    for (const [s, m, d] of SHAKE) if (t >= s && t < s + 3) a += m * Math.exp(-(t - s) * d); for (const [s, m, d] of PUNCH) if (t >= s && t < s + 2) f += m * Math.exp(-(t - s) * d); for (const [s, m, d] of WHITE) if (t >= s) white = Math.max(white, m * Math.exp(-(t - s) * d)); for (const [s, m] of lightning) if (t >= s) flash = Math.max(flash, m * Math.exp(-(t - s) * 9) * (.7 + .3 * Math.sin((t - s) * 90)));
+    const n = k => noise1(t * 21 + k * 37) + .5 * noise1(t * 43 + k * 91), hand = k => noise1(t * .9 + k * 13) * .035, im = IMP.find(i => t >= i[0] && t < i[1]);
+    return { cam, cut, shake: V(n(1) * a * .7 + hand(1), n(2) * a * .7 + hand(2), n(3) * a * .4), roll: n(4) * a * .35, punch: f, white, flash, imp: im ? im[2] : 0, lines: 0, rad: Math.min(.18, f * .55), red: 0, split: 0, des: 0, fade: 1 };
+  };
+  return { A, B, fx, EV, SHAKE, PUNCH, SHOCK, IMP, WHITE, snd, shake, punch, JH, HITS, X, Y, P, F, clash, dust, avg, mid, base, warp };
+}
 
+function buildFilm(scene) {
+  const { A, B, fx, EV, SHAKE, PUNCH, SHOCK, IMP, WHITE, snd, shake, punch, JH, HITS, X, Y, P, F, clash, dust, avg, mid, base } = filmKit(scene, WARP, END);
   // ── 1. 대치 (0–4.8)
   P(A, 0, -4.4, 0); F(A, 0, 'kneel', 1, { pop: 0 }); F(A, 2.72, 'kneel2', 1, { pop: .03 });
   P(B, 0, 4.4, 0); F(B, 0, 'jidle', -1, { pop: 0 }); F(B, 4.2, 'jcharge', -1, { pop: .06 }); fx.flare(3.42, V(4.4, 1.56, .12), 1.5, LIME, .3); snd(3.42, 'z2_1-1', .5); fx.limeBurst(4.22, V(4.4, 0, 0), .8); snd(4.22, 'z3_2-2', .5);
@@ -111,7 +124,6 @@ function buildFilm(scene) {
   A.sort(); B.sort();
 
   // ── 카메라 컷: [시작, 끝, (u,t) => {p 위치, l 시선, f 화각, r 기울기}]
-  const avg = (a, t, h = 1) => { const p = V(); for (let i = -3; i <= 3; i++) p.add(a.mid(clamp(t + i * .03, 0, END), h)); return p.divideScalar(7); }, mid = (t, h = 1) => avg(A, t, h).lerp(avg(B, t, h), .5);
   const E = (k, n = 'io') => EASE[n](clamp(k)), v = (x, y, z) => V(x, y, z), off = (p, x, y, z) => p.clone().add(V(x, y, z));
   const CAMS = [
     [0, 2.2, u => ({ p: v(lerp(-2.2, .4, u), lerp(.35, .75, u), lerp(11, 8.8, u)), l: v(lerp(-1, 0, u), 2.15, 0), f: 42, r: .02 })],
@@ -152,15 +164,12 @@ function buildFilm(scene) {
   ];
   const lightning = [[.75, 1], [.86, .6], [2.2, .25], [4.1, .3], [11.12, .5], [15.45, 1.2], [15.6, .7], [18.36, .8], [19.7, .25]];
   const state = t => {
-    const ci = Math.max(0, CAMS.findIndex(c => t < c[1])), last = t >= CAMS.at(-1)[1] ? CAMS.length - 1 : ci, c = CAMS[last], C = c[2](clamp((t - c[0]) / (c[1] - c[0])), t); let a = .006, f = 0; for (const [s, m, d] of SHAKE) if (t >= s && t < s + 3) a += m * Math.exp(-(t - s) * d); for (const [s, m, d] of PUNCH) if (t >= s && t < s + 2) f += m * Math.exp(-(t - s) * d);
-    const n = k => noise1(t * 21 + k * 37) + .5 * noise1(t * 43 + k * 91), hand = k => noise1(t * .9 + k * 13) * .035;
+    const b = base(t, CAMS, lightning);
     const lines = Math.max(track([[4.84, 0], [4.9, .8], [5.5, .9], [5.58, 0]], t), track([[9.36, 0], [9.4, .7], [9.7, .5], [9.9, 0]], t), track([[11.34, 0], [11.4, .8], [11.58, .8], [11.6, 0]], t), track([[16.82, 0], [16.88, .9], [17.15, .8], [17.3, .3], [17.9, .5], [17.98, 0]], t), track([[13.6, 0], [13.65, .5], [13.9, 0]], t));
-    let white = 0; for (const [s, m, d] of WHITE) if (t >= s) white = Math.max(white, m * Math.exp(-(t - s) * d)); const im = IMP.find(i => t >= i[0] && t < i[1]);
-    let flash = 0; for (const [s, m] of lightning) if (t >= s) flash = Math.max(flash, m * Math.exp(-(t - s) * 9) * (.7 + .3 * Math.sin((t - s) * 90)));
-    return { cam: C, cut: last, shake: V(n(1) * a * .7 + hand(1), n(2) * a * .7 + hand(2), n(3) * a * .4), roll: n(4) * a * .35, punch: f, lines, white, imp: im ? im[2] : 0, flash, rad: Math.min(.18, f * .55) + track([[10.24, 0], [10.35, .1], [10.7, 0], [11.36, 0], [11.5, .16], [11.62, 0]], t),
+    return { ...b, lines, rad: b.rad + track([[10.24, 0], [10.35, .1], [10.7, 0], [11.36, 0], [11.5, .16], [11.62, 0]], t),
       red: track([[15.3, 0], [15.6, 1], [18.34, 1], [18.6, .1], [20, 0]], t), split: track([[18.36, 0], [18.4, .055, 'out'], [18.75, .05], [18.95, 0, 'in']], t), des: track([[19.4, 0], [19.7, .55], [20.6, .55], [20.7, 0]], t), fade: Math.min(sstep(0, .5, t), 1 - sstep(END - 1.1, END - .15, t)),
       A: { glow: track([[2.7, 0], [2.85, .5], [4, .3], [4.2, .9], [5, .3], [12.2, .2], [12.4, .6], [14.8, .4], [15.9, .1], [16.1, 1.2], [18.4, .8], [19.3, 0], [22.7, 0], [22.8, .5], [23.6, 0]], t), hide: t > 11.6 && t < 12.34, white: Math.max(0, .8 * Math.exp(-(t - 9.2) * 14) * (t >= 9.2)), dis: 0 },
       B: { glow: track([[0, .15], [3.3, .2], [3.45, .6], [5, .5], [15.4, .3], [15.6, .7], [18.4, .8], [19.5, .3], [20.6, .3], [20.7, 1.2], [21.6, .3], [25, .15]], t), hide: t < .74, dis: 0, white: Math.max(...CB.map(c => t >= c[0] ? .32 * Math.exp(-(t - c[0]) * 22) : 0), t >= 13.47 ? Math.exp(-(t - 13.47) * 14) : 0, t >= 14.68 ? Math.exp(-(t - 14.68) * 12) : 0, t >= 20.62 && t < 21.1 ? .2 + .2 * Math.sin(t * 90) : 0) } };
   };
-  return { A, B, fx, EV, SHOCK, state };
+  return { A, B, fx, EV, SHOCK, state, warp: WARP };
 }

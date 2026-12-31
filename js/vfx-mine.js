@@ -71,3 +71,8 @@ Object.assign(VFX.prototype, {
     this.toonRocks(t, p, 40, 12, .5, { area: 1.4 }); this.sparks(t, q, 110, 17, col, { size: 1.6, dir: V(0, .7, 0), spread: 1 }); this.light(t, p.clone().setY(1.2), col, 90, 4.5);
   },
 });
+// 날아가는 황금 검기
+VFX.prototype.wave = function (t, p, dir, sp, life, s = 1.5, col = GOLD) {
+  this.bb(t, p, s, life, 'uniform vec3 uC; void main(){ float k=uAge/uLife; vec2 q=vU; q.x+=.45; float r=length(q),a=atan(q.y,q.x); float w=.42*pow(max(0.,cos(a*1.12)),.8); float n=texture2D(uNoise,vec2(a*.4,r*.6-uAge*2.)).r; float m=smoothstep(.98-w,.98,r+(n-.5)*.16)*smoothstep(1.,.975,r)*step(abs(a),1.38); float e=smoothstep(.86,.97,r); gl_FragColor=vec4(mix(uC,vec3(1.,.85,.5),e*.8)*m*(1.2+e*2.4)*smoothstep(0.,.08,k),1.); }', { uC: { value: col } }, { asp: [dir, 1.3], up: (T, a, o) => o.position.x = p.x + dir * sp * a });
+  this.particles(t, 26, (i, r) => { const k = r(); return { p: p.clone().add(V(dir * sp * life * k, (r() - .5) * s * 1.5, 0)), v: V(dir * (2 + r() * 5), (r() - .5) * 1.5, 0), life: .2 + r() * .35, size: .025 + r() * .03, delay: k * life }; }, { col, drag: 3, grav: 1, stretch: .05, int: 1.2 });
+};
