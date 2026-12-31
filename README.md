@@ -44,6 +44,7 @@ export SR_MODEL=<모델 폴더>            # realesrgan-ncnn-py 패키지 안의
 python3 tools/build_sprites.py <이미지 폴더> <미네 프레임> <자로 프레임>   # 업스케일 후 내장
 python3 tools/build_bg.py <배경 이미지>                      # 배경 내장
 node tools/render.mjs <three 폴더> out.mp4 --w 1920 --h 1080  # 프레임 단위 영상 렌더링
+bash tools/pack_video.sh <완성 영상.mp4>                       # 페이지의 "영상 다운로드" 버튼용 조각 만들기 (video/, 저장소에는 올리지 않음)
 node tools/render.mjs <three 폴더> - --events ev.json        # 효과음 시간표 내보내기
 python3 tools/mix.py ev.json <SFX 폴더> mix.wav              # 사운드 믹스
 ```
