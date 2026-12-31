@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>흑운회 미네 전투 애니메이션</title>
-<meta name="claude:search" content="흑운회 제3조장 미네와 붉은 그림자 분신이 달밤의 폐허에서 겨루는 25초 분량의 실시간 3D 전투 애니메이션. 재생, 일시정지, 구간 이동, 전체 화면을 지원하며 황금 검기와 빠른 카메라 연출이 특징인 액션 시네마틱.">
+<meta name="claude:search" content="흑운회 제3조장 미네와 붉은 그림자 분신이 무너진 거리에서 겨루는 25초 분량의 실시간 3D 전투 애니메이션. 재생, 일시정지, 구간 이동, 전체 화면을 지원하며 황금 검기와 빠른 카메라 연출이 특징인 액션 시네마틱.">
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}
 html,body{height:100%;margin:0}body{background:#050608;color:#e9e4d8;font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;display:flex;flex-direction:column;justify-content:center;gap:12px}
@@ -11,11 +11,11 @@ canvas{width:100%;height:100%;display:block;object-fit:contain}#msg{position:abs
 #bar{display:flex;gap:8px;align-items:center;width:min(100vw,calc((100dvh - 72px)*16/9));margin:0 auto;padding:0 12px}
 button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;background:#1b1c21;color:inherit;border:1px solid #3a3a40;border-radius:4px;cursor:pointer;white-space:nowrap}button:hover{border-color:#e8a02c}:focus-visible{outline:2px solid #e8a02c;outline-offset:2px}
 input{flex:1;min-width:60px;accent-color:#e8a02c;height:44px}.cap #bar,.cap #msg,.cap #big{display:none}.cap #stage{width:auto}
-@media(max-width:520px){#mu{display:none}button{padding:0 10px}}
+@media(max-width:520px){button{padding:0 9px}#bar{gap:6px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script></head>
 <body><div id="stage"><canvas id="cv"></canvas><div id="msg">전투 장면을 준비하고 있습니다</div><button id="big" hidden>재생</button></div>
 <div id="bar"><button id="pp">재생</button><input id="sk" type="range" min="0" max="25" step="0.01" value="0" aria-label="재생 위치"><button id="mu">소리 끄기</button><button id="fs">전체 화면</button></div>
 <script type="module">import * as T from 'three'; window.THREE = T;</script>
-<script defer src="js/sprites.js"></script><script defer src="js/mix.js"></script><script defer src="js/core.js"></script><script defer src="js/world.js"></script><script defer src="js/vfx.js"></script><script defer src="js/vfx-mine.js"></script><script defer src="js/actor.js"></script><script defer src="js/post.js"></script><script defer src="js/choreo.js"></script><script defer src="js/main.js"></script>
+<script defer src="js/sprites.js"></script><script defer src="js/bg.js"></script><script defer src="js/mix.js"></script><script defer src="js/core.js"></script><script defer src="js/world.js"></script><script defer src="js/vfx.js"></script><script defer src="js/vfx-mine.js"></script><script defer src="js/actor.js"></script><script defer src="js/post.js"></script><script defer src="js/choreo.js"></script><script defer src="js/main.js"></script>
 </body></html>

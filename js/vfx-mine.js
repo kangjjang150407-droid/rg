@@ -55,10 +55,10 @@ Object.assign(VFX.prototype, {
   cloud(t, p, s, col = new THREE.Color(1, 1, 1), life = .7, dir = 1) { return this.bb(t, p, s, life, 'uniform sampler2D uTex; uniform vec3 uC; void main(){ float k=uAge/uLife; vec2 q=vU*.5+.5; q.x+=k*.04; float a=texture2D(uTex,q).r; float rv=smoothstep(q.x-.1,q.x,k*4.5); float n=texture2D(uNoise,q*.8).r; float ds=smoothstep(k*1.8-1.,k*1.8-.75,n); gl_FragColor=vec4(uC*a*rv*ds*1.25*(1.-k*.5),1.); }', { uTex: { value: this.cloudTex() }, uC: { value: col } }, { asp: [dir, .625], order: 8 }); },
   // 땅에서 솟은 암석 줄
   rubble(t, p, len, dir, n = 26, o = {}) {
-    this.particles(t, n, (i, r) => { const k = r(); return { p: p.clone().add(V(dir * k * len, .02, -.12 - r() * .7)), v: V(dir * .5, .3 + r() * .9 * k, 0), life: 5 + r() * 2, size: (.12 + r() * .3) * (.5 + k * .8), delay: k * .06 }; }, { kind: 'rock', geo: this.rockGeo(), drag: 9, grav: .5, base: new THREE.Color(.5, .52, .56), col: new THREE.Color(0, 0, 0) });
+    this.particles(t, n, (i, r) => { const k = r(); return { p: p.clone().add(V(dir * k * len, .02, -.12 - r() * .7)), v: V(dir * .5, .3 + r() * .9 * k, 0), life: 5 + r() * 2, size: (.12 + r() * .3) * (.5 + k * .8), delay: k * .06 }; }, { kind: 'rock', geo: this.rockGeo(), drag: 9, grav: .5, base: new THREE.Color(.2, .17, .14), col: new THREE.Color(0, 0, 0) });
     this.toonRocks(t, p.clone().add(V(dir * len * .6, 0, 0)), o.n ?? 12, o.sp ?? 8, .34, { dir: V(dir * .7, .8, .1) });
   },
-  toonRocks(t, p, n, sp, size, o = {}) { return this.rocks(t, p, n, sp, size, { base: new THREE.Color(.34, .29, .25), up: 1.3, ...o }); },
+  toonRocks(t, p, n, sp, size, o = {}) { return this.rocks(t, p, n, sp, size, { base: new THREE.Color(.17, .135, .1), up: 1.3, ...o }); },
   // 바닥에 길게 번지는 붉은 자국
   streak(t, p, len, dir, w = .7) { return this.quad(t, 99, 'uniform float uSd; void main(){ float x=vU.x*.5+.5,y=vU.y; float g=1.-exp(-uAge*22.); float n=texture2D(uNoise,vec2(x*.35+uSd,y*.9+uSd)).a, m=texture2D(uNoise,vec2(x*1.5+uSd,y*.4)).r; float sh=pow(max(0.,1.-x),.6)*smoothstep(0.,.05,x); float a=smoothstep(.42,.6,n*(1.-abs(y)*.8)+sh*.22-.06+(m-.5)*.2)*step(x,g)*smoothstep(1.,.7,abs(y))*sh; gl_FragColor=vec4(vec3(.42,.012,.012)*a,a*.9); }', { uSd: { value: this.r() * 6 } }, m => { m.rotation.x = -PI / 2; m.scale.set(len * dir, w, 1); m.position.copy(p).add(V(dir * len / 2, 0, 0)).setY(.022 + this.r() * .004); }, { order: 1, mat: PREM }); },
   // 땅을 뚫는 불기둥 (필살 착탄)

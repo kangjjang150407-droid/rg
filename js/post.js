@@ -25,7 +25,7 @@ class Post {
         float l=dot(c,vec3(.25,.65,.1)); c=mix(c,vec3(l),uDes); c+=uTint*(.15+l);
         // 집중선
         if(uLines>0.){ vec2 d=(v-uC)*vec2(uAs,1.); float an=atan(d.y,d.x)*.9549,r=length(d); float n=texture2D(uNoise,vec2(an*1.7,floor(uTm*24.)*.137)).a*.6+texture2D(uNoise,vec2(an*5.,floor(uTm*24.)*.31)).a*.5; c+=vec3(.75,.88,1.)*.5*smoothstep(.62,.9,n)*smoothstep(.32,1.05,r)*uLines*.9; }
-        { float mx=max(c.r,max(c.g,c.b))+1e-4; c=mix(aces(c*1.15),c/mx*aces(vec3(mx*1.15)),.62); } c=pow(c,vec3(1./2.2)); c=mix(c,c*c*(3.-2.*c),.45); c=mix(c,c*vec3(.94,1.,1.06)+vec3(.0,.006,.016)*(1.-l),.6);
+        { float mx=max(c.r,max(c.g,c.b))+1e-4; c=mix(aces(c*1.15),c/mx*aces(vec3(mx*1.15)),.62); } c=pow(c,vec3(1./2.2)); c=mix(c,c*c*(3.-2.*c),.45); c=mix(c,c*vec3(1.01,1.,.96)+vec3(.004,.006,.004)*(1.-l),.6);
         if(uImp>0.){ vec3 s=texture2D(a,q).rgb; float L=dot(s,vec3(.33)); vec2 d=(v-uC)*vec2(uAs,1.); float an=atan(d.y,d.x)*.9549,r=length(d); float n=texture2D(uNoise,vec2(an*2.,floor(uTm*30.)*.21)).a; float ink=step(.5-r*.16,n)*step(.28+n*.3,r); float fig=smoothstep(.35,.5,L); float b=mix(fig,1.-fig,ink); if(uImp>1.5) b=1.-b; vec3 A=uImp>2.5?vec3(.85,.04,.02):vec3(.97); c=mix(vec3(.01,.01,.02),A,b); }
         c=mix(c,vec3(0.),gap); vec2 vg=(v-.5); c*=1.-dot(vg,vg)*.85*(1.-step(.5,uImp)); c+=(h(v+.3)-.5)*.035; c=mix(c,vec3(1.),uWhite); c*=uFade; c*=step(uBar,v.y)*step(v.y,1.-uBar); gl_FragColor=vec4(c,1.); }`);
     this.prev = new THREE.Matrix4(); this.first = true;
@@ -36,7 +36,7 @@ class Post {
     const r = this.r, D = this.mD.uniforms, P = this.mU.uniforms; r.setRenderTarget(this.main); r.render(scene, cam);
     let s = this.main; this.dn.forEach((t, i) => { D.a.value = s.texture; D.p.value.set(1 / s.width, 1 / s.height); D.f.value = i ? 0 : 1; this.pass(this.mD, t); s = t; });
     let up = this.dn[this.N - 1]; for (let i = this.N - 2; i >= 0; i--) { P.a.value = up.texture; P.b.value = this.dn[i].texture; P.p.value.set(1 / up.width, 1 / up.height); P.k.value = 1; this.pass(this.mU, this.up[i]); up = this.up[i]; }
-    const m = cam.position.clone().addScaledVector(MOON, 100).project(cam), vis = m.z < 1 ? clamp(1.7 - Math.max(Math.abs(m.x), Math.abs(m.y)), 0, 1) : 0; this.mR.uniforms.a.value = this.dn[2].texture; this.mR.uniforms.m.value.set(m.x * .5 + .5, m.y * .5 + .5); this.mR.uniforms.k.value = vis * .22; this.pass(this.mR, this.ray);
+    const m = cam.position.clone().addScaledVector(MOON, 100).project(cam), vis = m.z < 1 ? clamp(1.7 - Math.max(Math.abs(m.x), Math.abs(m.y)), 0, 1) : 0; this.mR.uniforms.a.value = this.dn[2].texture; this.mR.uniforms.m.value.set(m.x * .5 + .5, m.y * .5 + .5); this.mR.uniforms.k.value = vis * .07; this.pass(this.mR, this.ray);
     const u = this.u, vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); if (this.first || o.cut) this.prev.copy(vp); this.first = false;
     u.a.value = this.main.texture; u.bl.value = this.up[0].texture; u.ry.value = this.ray.texture; u.dp.value = this.main.depthTexture; u.uInv.value.copy(vp).invert(); u.uPrev.value.copy(this.prev); this.prev.copy(vp); this.pass(this.mF, null);
   }
