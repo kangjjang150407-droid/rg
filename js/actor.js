@@ -9,11 +9,11 @@ function loadSprites() {
 }
 class Actor {
   constructor(scene, o) {
-    Object.assign(this, { pos: [], fr: [], shadowKind: o.shadow, col: o.col }); this.g = new THREE.Group(); scene.add(this.g);
+    Object.assign(this, { pos: [], fr: [], shadowKind: o.shadow, col: o.col, gcol: o.ghost || o.col }); this.g = new THREE.Group(); scene.add(this.g);
     this.main = this.make(false); this.ghosts = Array.from({ length: 5 }, () => this.make(true)); this.meshes = [this.main, ...this.ghosts];
   }
   make(ghost) {
-    const u = { map: { value: null }, uE: { value: this.shadowKind ? 1 : 0 }, uW: { value: 0 }, uC: { value: this.col }, uG: { value: 0 }, uDis: { value: 0 }, uA: { value: 1 }, uL: { value: new THREE.Color() }, uTx: { value: new THREE.Vector2() }, uR: { value: 1 }, uSz: { value: new THREE.Vector4() }, uNoise: U.uNoise, uTime: U.uTime, uRed: U.uRed, uFlash: U.uFlash };
+    const u = { map: { value: null }, uE: { value: this.shadowKind ? 1 : 0 }, uW: { value: 0 }, uC: { value: ghost ? this.gcol : this.col }, uG: { value: 0 }, uDis: { value: 0 }, uA: { value: 1 }, uL: { value: new THREE.Color() }, uTx: { value: new THREE.Vector2() }, uR: { value: 1 }, uSz: { value: new THREE.Vector4() }, uNoise: U.uNoise, uTime: U.uTime, uRed: U.uRed, uFlash: U.uFlash };
     const g = new THREE.PlaneGeometry(1, 1, 14, 14);
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: !ghost, blending: ghost ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: u,
       vertexShader: `uniform vec4 uSz; uniform float uTime; varying vec2 v; varying vec2 vP; void main(){ v=uv; vec2 p=vec2(uv.x*uSz.x-uSz.z,(uv.y-1.)*uSz.y+uSz.w); vP=p; float b=smoothstep(.05,-.9,p.x)*smoothstep(.05,.6,p.y)*(1.-smoothstep(1.2,1.6,p.y)); p.x+=sin(uTime*5.+p.y*4.)*.022*b; p.y+=sin(uTime*6.3+p.x*5.)*.018*b; p.y*=1.+sin(uTime*2.6)*.006; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,0.,1.); }`,

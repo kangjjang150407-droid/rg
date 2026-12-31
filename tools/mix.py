@@ -6,7 +6,7 @@ SR = 48000; J = json.load(open(sys.argv[1])); N = int((J["end"] + .3) * SR); rng
 fx = np.zeros((N, 2)); bed = np.zeros((N, 2)); cache = {}
 def sample(n):
     if n not in cache:
-        pat = {"jump": "human_jump", "cloth-1": "human_cloth-1", "cloth-2": "human_cloth-2", "cloth-3": "human_cloth-3"}.get(n, "kuroboss_" + n)
+        pat = {"jump": "human_jump", "cloth-1": "human_cloth-1", "cloth-2": "human_cloth-2", "cloth-3": "human_cloth-3"}.get(n) or ("blackmyo_1_1-1" if n == "blackmyo" else "zilu_" + n[1:] if n[0] == "z" else "kuroboss_" + n)
         f = glob.glob(f"{sys.argv[2]}/*-{pat}.ogg"); assert f, n
         r = subprocess.run(["ffmpeg", "-v", "error", "-i", f[0], "-ac", "2", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
         a = np.frombuffer(r, np.float32).reshape(-1, 2).astype(float); a = a / np.abs(a).max()

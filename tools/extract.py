@@ -4,6 +4,7 @@ from PIL import Image, ImageDraw
 import numpy as np
 order = "6863e069 c3a19f37 6e9e5870 f86ffe15 fb59e449 4d7ca1d3 0c4fa942 03a2da5c 19da096b 30551528 ea4ca1cf f254ca00".split()
 src, out = sys.argv[1], sys.argv[2]
+if len(sys.argv) > 3: order = sys.argv[3].split(",")  # 다른 캐릭터는 GIF 파일 앞머리를 쉼표로 넘긴다
 seen = []
 cells = []
 for gi, k in enumerate(order):
@@ -23,4 +24,4 @@ for i, (n, c) in enumerate(cells):
     x, y = (i % cols) * W, (i // cols) * H; sh.paste(c, (x, y + 14), c); d.text((x + 2, y), f"{n} {c.size}", fill="yellow")
     for g in range(0, 340, 50): d.line((x + g, y + 14, x + g, y + 20), fill="red")
     d.line((x, y, x + W, y), fill=(60, 80, 100)); d.line((x, y, x, y + H), fill=(60, 80, 100))
-sh.save(f"{out}/../sheet.png"); print(len(cells), sh.size)
+sh.save(f"{out}/../sheet_{os.path.basename(out.rstrip("/"))}.png"); print(len(cells), sh.size)
