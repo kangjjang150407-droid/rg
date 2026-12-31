@@ -3,7 +3,7 @@ const PX = 128; // 원본 128픽셀 = 1미터
 const TEX = {};
 function loadSprites() {
   return Promise.all(Object.entries(SPRITES).map(([n, s]) => new Promise((ok, no) => {
-    const im = new Image(); im.onload = () => { const t = new THREE.Texture(im); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; TEX[n] = t; delete s.d; ok(); };
+    const im = new Image(); im.onload = () => { const t = new THREE.Texture(im); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; TEX[n] = t; delete s.d; ok(); };
     im.onerror = () => no(new Error('스프라이트를 불러오지 못했습니다: ' + n)); im.src = 'data:image/webp;base64,' + s.d;
   })));
 }
@@ -20,9 +20,9 @@ class Actor {
       fragmentShader: ghost ? `uniform sampler2D map; uniform vec3 uC; uniform float uA; varying vec2 v; varying vec2 vP; void main(){ vec4 c=texture2D(map,v); float l=dot(c.rgb,vec3(.33)); gl_FragColor=vec4(uC*c.a*(.12+l*.9)*uA,1.); }`
         : `uniform sampler2D map,uNoise; uniform float uE,uW,uG,uDis,uA,uR,uTime,uRed,uFlash; uniform vec3 uC,uL; uniform vec2 uTx; varying vec2 v; varying vec2 vP;
         float A(vec2 o){return texture2D(map,v+o*uTx).a;}
-        void main(){ vec4 t=texture2D(map,v); if(t.a<.04) discard; vec3 c=pow(t.rgb,vec3(2.2)); float l=dot(c,vec3(.3,.6,.1)); float gold=smoothstep(.08,.35,t.r-t.b);
+        void main(){ vec4 t=texture2D(map,v,-.7); if(t.a<.04) discard; vec3 c=pow(t.rgb,vec3(2.2)); float l=dot(c,vec3(.3,.6,.1)); float gold=smoothstep(.08,.35,t.r-t.b);
           float dn=texture2D(uNoise,vP*.45+.1).r*.7+texture2D(uNoise,vP*1.7).a*.3; if(uDis>0.&&dn<uDis*1.15-.03) discard;
-          float r1=1.-A(vec2(.7*uR,-.75)*1.6), r2=1.-A(vec2(.7*uR,-.75)*5.); float ed=1.-min(min(A(vec2(1.4,0)),A(vec2(-1.4,0))),min(A(vec2(0,1.4)),A(vec2(0,-1.4))));
+          float r1=1.-A(vec2(.7*uR,-.75)*1.6), r2=1.-(A(vec2(.7*uR,-.75)*3.4)+A(vec2(.7*uR,-.75)*4.2)+A(vec2(.7*uR,-.75)*5.))/3.; float ed=1.-min(min(A(vec2(1.4,0)),A(vec2(-1.4,0))),min(A(vec2(0,1.4)),A(vec2(0,-1.4))));
           vec3 rim=mix(vec3(.86,.9,.8),vec3(1.,.3,.16),uRed); vec3 col=c*(1.35+uFlash*1.2)+vec3(.006,.008,.012);
           col+=c*gold*1.3;
           if(uE>.5){ float n=texture2D(uNoise,vP*.5+vec2(0.,-uTime*.35)).r; col=vec3(.012,.0,.003)+vec3(1.,.09,.05)*(l*.75+pow(l,.5)*.16)+vec3(1.4,.25,.1)*gold*(.35+l*2.); col+=vec3(1.,.05,.03)*ed*(.5+n*1.6)*(1.+uG*1.4)+vec3(.9,.03,.02)*pow(n,3.)*.35*smoothstep(1.2,0.,vP.y); }

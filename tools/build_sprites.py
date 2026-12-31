@@ -1,11 +1,11 @@
-"""미네와 자로 스프라이트 빌드: 고유 프레임을 3배 업스케일(xBR)하고 고해상도 원화와 합쳐 js/sprites.js로 내장한다.
+"""미네와 자로 스프라이트 빌드: 모든 포즈를 애니메이션 전용 AI 모델로 키워(작은 프레임 4배, 원화 1.5~2배) js/sprites.js로 내장한다.
 사용법: python3 tools/build_sprites.py <업로드 폴더> <미네 프레임 폴더> <자로 프레임 폴더> [미리보기 경로]"""
-import sys, io, base64, json, subprocess, tempfile, os, glob
+import sys, io, base64, json, os, glob
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
-from PIL import Image, ImageFilter, ImageDraw
+from PIL import Image, ImageDraw
+from upscale import rgba
 src, fr, fz, prev = sys.argv[1], sys.argv[2], sys.argv[3], (sys.argv[4] if len(sys.argv) > 4 else None)
-K = 3
 # 이름: (프레임, 발 중심 x, 지면 y, 검 끝 [x,y]) - 원본 픽셀 기준, 캐릭터는 오른쪽을 본다
 LOW = {
  "ready2": ("g00_00",108,216,[190,85]), "draw1": ("g00_02",184,176,[2,20]), "draw2": ("g00_03",181,176,[2,20]), "wind": ("g00_04",125,196,[12,8]),
@@ -31,24 +31,16 @@ JHI = {
  "jidle": ("051df5bc",3.97,101,287,[321,277]), "jmove": ("9fccf45d",2.0,356,225,[6,225]), "jguard": ("cfaa8d02",2.0,93,303,[228,310]), "jevade": ("426ca07a",2.0,133,290,[288,255]),
  "jhurt": ("071d6e3d",2.0,150,273,[348,275]), "jrover": ("bc9a8f24",2.0,190,445,[300,3]), "jrflip": ("931b5452",2.0,128,300,[348,10]),
 }
-def upscale(im):
-    with tempfile.TemporaryDirectory() as d:
-        pad = Image.new("RGBA", (im.width + 8, im.height + 8)); pad.paste(im, (4, 4)); bg = Image.new("RGB", pad.size, (10, 10, 10)); bg.paste(pad, (0, 0), pad); bg.save(d + "/a.png")
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", d + "/a.png", "-vf", "bilateral=sigmaS=1.5:sigmaR=0.05,xbr=4", d + "/b.png"], check=True)
-        A = pad.getchannel("A").point(lambda v: 255 * (v > 100)).resize((pad.width * 4, pad.height * 4), Image.BICUBIC).filter(ImageFilter.GaussianBlur(2.4))
-        a = np.clip((np.asarray(A, float) / 255 - .5) * 3.2 + .5, 0, 1); rgb = np.asarray(Image.open(d + "/b.png").convert("RGB"))
-        o = Image.fromarray(np.dstack([rgb, (a * 255).astype(np.uint8)]), "RGBA").resize((pad.width * K, pad.height * K), Image.LANCZOS)
-        return o.crop((4 * K, 4 * K, o.width - 4 * K, o.height - 4 * K))
 def make(job):  # 한 포즈 처리: (이름, 파일, 축소비 또는 None, 발 x, 지면 y, 검 끝)
     n, f, k, ax, gy, tip = job
-    if k is None: src_im = Image.open(f); im = upscale(src_im); w, h = src_im.size
-    else: im = Image.open(f).convert("RGBA").transpose(Image.FLIP_LEFT_RIGHT); w, h = im.width / k, im.height / k
+    if k is None: src_im = Image.open(f); im = rgba(src_im); w, h = src_im.size
+    else: im = Image.open(f).convert("RGBA").transpose(Image.FLIP_LEFT_RIGHT); w, h = im.width / k, im.height / k; im = rgba(im, 2 if k < 3 else 1.5)
     # 투명 영역의 색은 외곽선 색(검정)으로 채워 테두리 번짐을 막는다
-    bg = Image.new("RGB", im.size, (6, 6, 6)); bg.paste(im, (0, 0), im); bg.putalpha(im.getchannel("A")); b = io.BytesIO(); bg.save(b, "WEBP", quality=88, method=4, exact=True)
+    bg = Image.new("RGB", im.size, (6, 6, 6)); bg.paste(im, (0, 0), im); bg.putalpha(im.getchannel("A")); b = io.BytesIO(); bg.save(b, "WEBP", quality=90, method=6, exact=True)
     return n, dict(w=round(w, 1), h=round(h, 1), ax=ax, gy=gy, tip=tip, d=base64.b64encode(b.getvalue()).decode()), bg if prev else None
 jobs = [(n, f"{d}/{f}.png", None, ax, gy, tip) for d, L in ((fr, LOW), (fz, JLOW)) for n, (f, ax, gy, tip) in L.items()]
 jobs += [(n, glob.glob(f"{src}/{f}-image.*")[0], k, ax, gy, tip) for n, (f, k, ax, gy, tip) in (HI | JHI).items()]
-with ProcessPoolExecutor(4) as ex: res = list(ex.map(make, jobs))
+with ProcessPoolExecutor(3) as ex: res = list(ex.map(make, jobs))
 out = {n: d for n, d, _ in res}; pv = [(n, im, d["w"], d["h"], d["ax"], d["gy"], d["tip"]) for n, d, im in res]
 open("js/sprites.js", "w").write("// 자동 생성 파일 (tools/build_sprites.py). 미네 스프라이트 데이터\nconst SPRITES = " + json.dumps(out, separators=(",", ":")) + ";\n")
 print(len(out), os.path.getsize("js/sprites.js") // 1024, "KB")
