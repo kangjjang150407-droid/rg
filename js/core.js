@@ -78,4 +78,4 @@ function makeNoiseTexture(N = 256) {
 // 모든 셰이더가 공유하는 유니폼
 const U = { uT: { value: 0 }, uTime: { value: 0 }, uNoise: { value: null }, uFlash: { value: 0 }, uRed: { value: 0 }, uRimDir: { value: V(0, .3, -1) } };
 const MOON = V(.1, .3, -1).normalize();
-const BLUE = new THREE.Color(.18, .55, 1.0), RED = new THREE.Color(1.0, .13, .04), HOT = new THREE.Color(1.0, .55, .16);
+const BLUE = new THREE.Color(.18, .55, 1.0), RED = new THREE.Color(1.0, .13, .04), HOT = new THREE.Color(1.0, .36, .07);

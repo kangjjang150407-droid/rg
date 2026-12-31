@@ -13,21 +13,21 @@ class World {
         float m=dot(d,uMoon), ang=acos(clamp(m,-1.,1.)); vec3 mc=mix(vec3(.95,.97,1.),vec3(1.,.16,.05),uRed);
         vec3 X=normalize(cross(vec3(0,1,0),uMoon)),Y=cross(uMoon,X); vec2 q=vec2(dot(d,X),dot(d,Y))/.19;
         float disc=smoothstep(.19,.187,ang); float cr=texture2D(uNoise,q*.22+.3).r*.7+texture2D(uNoise,q*.7).a*.3;
-        c=mix(c,mc*(1.05+.0*cr)*mix(.55,1.35,smoothstep(.2,.75,cr))*1.5,disc);
+        c=mix(c,mc*(1.05+.0*cr)*mix(.38,1.1,smoothstep(.25,.7,cr))*1.35,disc);
         c+=mc*(exp(-max(ang-.18,0.)*9.)*.42+exp(-ang*2.6)*.18)*(1.-disc*.8);
         vec2 p=d.xz/(d.y+.16)*.09; float n=texture2D(uNoise,p+uTime*.004).r*.6+texture2D(uNoise,p*2.7-uTime*.009).r*.3+texture2D(uNoise,p*7.).a*.12;
         float cl=smoothstep(.42,.86,n)*smoothstep(-.02,.12,d.y); float lit=exp(-ang*3.2);
         vec3 cc=mix(vec3(.02,.035,.055),vec3(.07,.012,.01),uRed)+mc*lit*.55*smoothstep(1.,.45,n)+vec3(.7,.8,1.)*uFlash*(.25+n*.9);
-        c=mix(c,cc,cl*mix(.93,.55,disc)); c+=vec3(.25,.33,.45)*uFlash*.5; gl_FragColor=vec4(c,1.); }` })); this.sky.renderOrder = -10; this.sky.frustumCulled = false; this.group.add(this.sky);
+        c=mix(c,cc,cl*mix(.93,.55,disc)); c*=mix(.42,.62,disc); c+=vec3(.25,.33,.45)*uFlash*.35; gl_FragColor=vec4(c,1.); }` })); this.sky.renderOrder = -10; this.sky.frustumCulled = false; this.group.add(this.sky);
     // 환경 반사 (금속 재질용)
     const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(), sk = this.sky.clone(); es.add(sk);
     const strip = (x, y, z, w, h, c) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); es.add(m); };
     strip(-40, 14, 10, 14, 50, [.8, 1.5, 2.6]); strip(40, 10, 14, 10, 50, [2.4, .5, .25]); strip(0, 40, 20, 60, 8, [.9, 1.1, 1.5]);
     scene.environment = pm.fromScene(es, .02, .1, 500).texture; scene.environmentIntensity = .55;
     // 조명: 달 역광 + 카메라 연동 림 + 이펙트 점광원
-    const sun = this.sun = new THREE.DirectionalLight(0xbfd4ff, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 70 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.radius = 3; scene.add(sun, sun.target);
-    this.rim = new THREE.DirectionalLight(0xa8c8ff, 1.5); scene.add(this.rim, this.rim.target); this.key = new THREE.DirectionalLight(0x8fb0e0, .55); scene.add(this.key, this.key.target);
-    scene.add(new THREE.HemisphereLight(0x33506e, 0x0c0e14, .8));
+    const sun = this.sun = new THREE.DirectionalLight(0xbfd4ff, 1.25); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 70 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.radius = 3; scene.add(sun, sun.target);
+    this.rim = new THREE.DirectionalLight(0xa8c8ff, .8); scene.add(this.rim, this.rim.target); this.key = new THREE.DirectionalLight(0x8fb0e0, .55); scene.add(this.key, this.key.target);
+    scene.add(new THREE.HemisphereLight(0x33506e, 0x0c0e14, .45));
     this.lights = Array.from({ length: 4 }, () => { const l = new THREE.PointLight(0xffffff, 0, 24, 1.7); scene.add(l); return l; });
     this.makeGround(); this.makeRuins(); this.makeRain();
   }
@@ -54,7 +54,7 @@ class World {
         .replace('#include <common>', '#include <common>\nvec3 vNw;')
         .replace('#include <opaque_fragment>', `
         { vec2 q=vRf.xy/vRf.w+vNw.xz*.09; float r=roughnessFactor; vec3 rc=texture2D(uRef,q).rgb*.4; float bl=.004+r*.02; rc+=(texture2D(uRef,q+vec2(0,bl)).rgb+texture2D(uRef,q-vec2(0,bl*1.6)).rgb+texture2D(uRef,q+vec2(bl*.5,bl*2.)).rgb)*.2;
-        float fr=.05+.95*pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),4.); outgoingLight+=min(rc,vec3(6.))*mix(.18*fr,min(1.,fr+.2),wet); }
+        float fr=.05+.95*pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),4.); outgoingLight+=min(rc,vec3(1.6))*mix(.18*fr,min(1.,fr+.2),wet); }
         #include <opaque_fragment>`);
     };
     const g = this.ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-PI / 2), m); g.receiveShadow = true; this.group.add(g);
@@ -74,7 +74,7 @@ class World {
     for (let i = 0; i < 9; i++) for (const row of [-11, -21]) { const x = (i - 4) * 7.5 + r() * 1.5; if (Math.abs(x) < 5 && row < -15) continue; const h = 3 + r() * 6; add(pillarGeo(h, .65 + r() * .15, 1)).position.set(x, 0, row - r() * 2); add(new THREE.BoxGeometry(2, .5, 2)).position.set(x, .2, row - 1); }
     for (let i = 0; i < 8; i++) { const h = 3 + r() * 5; const x = (i - 3.5) * 9; add(pillarGeo(h, .7, 1)).position.set(x, 0, 17 + r() * 4); }
     // 부서질 기둥 (A가 날아가 충돌)
-    this.breakable = add(pillarGeo(5.2, .55, 0)); this.breakable.position.set(-9, 0, 0); this.stump = add(pillarGeo(1.1, .56, 1)); this.stump.position.set(-9, 0, 0); this.stump.scale.y = .8;
+    this.breakable = add(pillarGeo(5.2, .55, 0)); this.breakable.position.set(-9, 0, -.75); this.stump = add(pillarGeo(1.1, .56, 1)); this.stump.position.set(-9, 0, -.75); this.stump.scale.y = .8;
     // 쓰러진 기둥과 돌무더기
     for (const [x, z, a, h] of [[-6, -7.5, .4, 5], [7.5, -8, -1.1, 4], [14, 5, .9, 4.5]]) { const o = add(pillarGeo(h, .6, 1)); o.rotation.set(PI / 2, 0, a); o.position.set(x, .5, z); }
     const N = 150, rk = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), st, N), M = new THREE.Matrix4(); for (let i = 0; i < N; i++) { const a = r() * TAU, d = 8.5 + r() * 22, s = .08 + r() * r() * .75; M.compose(V(Math.cos(a) * d * 1.3, s * .3, Math.sin(a) * d * .9), new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 6, r() * 6, r() * 6)), V(s, s * (.5 + r() * .5), s)); rk.setMatrixAt(i, M); } rk.castShadow = rk.receiveShadow = true; this.group.add(rk);
@@ -82,25 +82,25 @@ class World {
     const rd = new THREE.MeshStandardMaterial({ color: 0x3a0d0a, roughness: .6 }), T = new THREE.Group(), tb = (g, x, y, z = 0) => { const o = new THREE.Mesh(g, rd); o.position.set(x, y, z); T.add(o); };
     for (const s of [1, -1]) { const g = new THREE.CylinderGeometry(.75, 1.05, 19, 18); const o = new THREE.Mesh(g, rd); o.position.set(9 * s, 9.5, 0); o.rotation.z = .035 * s; T.add(o); tb(new THREE.CylinderGeometry(1.5, 1.7, 1.6, 18), 9.3 * s, .8); }
     tb(new THREE.BoxGeometry(22, 1.1, .9), 0, 14.6); tb(new THREE.BoxGeometry(1.4, 2.8, .8), 0, 16.6);
-    const top = new THREE.BoxGeometry(29, 1.5, 2, 30, 1, 1), tp = top.attributes.position; for (let i = 0; i < tp.count; i++) { const x = tp.getX(i) / 14.5; tp.setY(i, tp.getY(i) + x * x * x * x * 1.5 + x * x * .5); } top.computeVertexNormals(); tb(top, 0, 18.8); T.position.set(4, 0, -44); this.group.add(T);
-    for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(34, .5, 1.4)).position.set(4, .25 + i * .5, -33 - i * 1.4);
+    const top = new THREE.BoxGeometry(29, 1.5, 2, 30, 1, 1), tp = top.attributes.position; for (let i = 0; i < tp.count; i++) { const x = tp.getX(i) / 14.5; tp.setY(i, tp.getY(i) + x * x * x * x * 1.5 + x * x * .5); } top.computeVertexNormals(); tb(top, 0, 18.8); T.position.set(-3, 0, -44); this.group.add(T);
+    for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(34, .5, 1.4)).position.set(-3, .25 + i * .5, -33 - i * 1.4);
     // 산 실루엣
-    for (let l = 0; l < 2; l++) { const g = new THREE.PlaneGeometry(520, 1, 120, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) > 0 ? 14 + l * 9 + noise1(i * .13 + l * 40) * 11 + noise1(i * .5 + l * 9) * 4 : -5); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: l ? 0x0d1c28 : 0x07101a, fog: false })); m.position.z = -130 - l * 40; this.group.add(m); }
+    for (let l = 0; l < 2; l++) { const g = new THREE.PlaneGeometry(520, 1, 120, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) > 0 ? 14 + l * 9 + noise1(i * .13 + l * 40) * 11 + noise1(i * .5 + l * 9) * 4 : -5); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: l ? 0x070f17 : 0x04080e, fog: false })); m.position.z = -130 - l * 40; this.group.add(m); }
   }
   makeRain() {
     const N = 2600, r = makeRng(5), g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     g.setAttribute('iS', new THREE.InstancedBufferAttribute(Float32Array.from({ length: N * 4 }, r), 4)); g.instanceCount = N;
     this.rain = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...U, uSt: { value: 1 }, uCol: { value: new THREE.Color(.42, .55, .72) } },
       vertexShader: `attribute vec4 iS; uniform float uT,uSt; varying vec2 vU; varying float vA; void main(){ vec3 B=vec3(22.,13.,22.); float sp=15.+iS.w*6.; vec3 v=vec3(2.6,-1.,.8)*vec3(sp/15.,sp,1.);
-        vec3 p=iS.xyz*B+v*uT; p=mod(p-cameraPosition+B*.5,B)-B*.5+cameraPosition; vec3 q=p-v*(.006+.028*uSt)*position.y; vec4 a=viewMatrix*vec4(q,1.); vec2 d=normalize((viewMatrix*vec4(v,0.)).xy+1e-4); a.xy+=vec2(-d.y,d.x)*position.x*(.0035+.004*(1.-uSt));
+        vec3 p=iS.xyz*B+v*uT; p=mod(p-cameraPosition+B*.5,B)-B*.5+cameraPosition; vec3 q=p-v*(.006+.028*uSt)*position.y; vec4 a=viewMatrix*vec4(q,1.); vec2 d=normalize((viewMatrix*vec4(v,0.)).xy+1e-4); a.xy+=vec2(-d.y,d.x)*position.x*(.0055+.003*(1.-uSt));
         vU=position.xy; vA=smoothstep(.4,2.5,-a.z)*smoothstep(12.,6.,-a.z)*step(0.,q.y); gl_Position=projectionMatrix*a; }`,
-      fragmentShader: 'varying vec2 vU; varying float vA; uniform vec3 uCol; uniform float uFlash; void main(){ gl_FragColor=vec4(uCol*(.32+uFlash)*vA*(1.-abs(vU.x))*sin(vU.y*3.1416),1.); }' })); this.rain.frustumCulled = false; this.scene.add(this.rain);
+      fragmentShader: 'varying vec2 vU; varying float vA; uniform vec3 uCol; uniform float uFlash; void main(){ gl_FragColor=vec4(uCol*(.2+uFlash)*vA*(1.-abs(vU.x))*sin(vU.y*3.1416),1.); }' })); this.rain.frustumCulled = false; this.scene.add(this.rain);
   }
   update(cam, focus, rate, lights) {
     this.sun.target.position.copy(focus); this.sun.position.copy(focus).addScaledVector(MOON, 34); this.sun.color.setRGB(.75, .84, 1).lerp(new THREE.Color(1, .3, .18), U.uRed.value * .8);
     const v = V().subVectors(focus, cam.position).setY(0).normalize(), s = V(-v.z, 0, v.x); U.uRimDir.value.copy(v).addScaledVector(s, .5).setY(.5).normalize();
     this.rim.target.position.copy(focus); this.rim.position.copy(focus).addScaledVector(U.uRimDir.value, 10); this.key.target.position.copy(focus); this.key.position.copy(focus).addScaledVector(v, -6).addScaledVector(s, -8).add(V(0, 5, 0));
-    this.rain.material.uniforms.uSt.value = clamp(rate, .03, 1); this.scene.fog.color.setRGB(.022, .042, .065).lerp(new THREE.Color(.075, .012, .01), U.uRed.value).addScalar(U.uFlash.value * .05);
-    this.lights.forEach((l, i) => { const e = lights[i]; l.intensity = e ? e.i : 0; if (e) { l.position.copy(e.p); l.color.copy(e.c); } });
+    this.rain.material.uniforms.uSt.value = clamp(rate, .03, 1); this.scene.fog.color.setRGB(.012, .022, .036).lerp(new THREE.Color(.075, .012, .01), U.uRed.value).addScalar(U.uFlash.value * .05);
+    this.lights.forEach((l, i) => { const e = lights[i]; l.intensity = e ? Math.min(e.i, 60) * .5 : 0; if (e) { l.position.copy(e.p); l.color.copy(e.c); } });
   }
 }
