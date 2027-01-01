@@ -1,0 +1,11 @@
+{
+	"name": "도깨비 야시장 (Dokkaebi Night)",
+	"description": "Beat Kkaebi the dokkaebi in a night market rap battle! 3 original songs.",
+	"restart": false,
+	"runsGlobally": false,
+	"color": [
+		91,
+		42,
+		134
+	]
+}

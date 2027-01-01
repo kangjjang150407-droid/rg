@@ -1,0 +1,11 @@
+{
+	"image": "Menu_Kkaebi",
+	"scale": 1,
+	"position": [
+		0,
+		-20
+	],
+	"idle_anim": "idle",
+	"confirm_anim": "hey",
+	"flipX": false
+}

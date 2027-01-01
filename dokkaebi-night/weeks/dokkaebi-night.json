@@ -1,0 +1,45 @@
+{
+	"songs": [
+		[
+			"Yasijang",
+			"kkaebi",
+			[
+				255,
+				138,
+				59
+			]
+		],
+		[
+			"Bangmangi",
+			"kkaebi",
+			[
+				91,
+				42,
+				134
+			]
+		],
+		[
+			"Dokkaebibul",
+			"kkaebi",
+			[
+				255,
+				61,
+				46
+			]
+		]
+	],
+	"weekCharacters": [
+		"kkaebi",
+		"bf",
+		"gf"
+	],
+	"weekBackground": "nightmarket",
+	"weekBefore": "",
+	"storyName": "Dokkaebi Night Market",
+	"weekName": "Dokkaebi Night",
+	"startUnlocked": true,
+	"hiddenUntilUnlocked": false,
+	"hideStoryMode": false,
+	"hideFreeplay": false,
+	"difficulties": "Easy, Normal, Hard"
+}
