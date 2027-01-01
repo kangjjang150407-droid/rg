@@ -1,5 +1,6 @@
 """모드 빌드: 스프라이트 시트, 음악, 채보, 설정 파일. 사용법: python3 tools/build.py <art.js 프레임 폴더>"""
 import json
+import os
 import random
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -8,7 +9,7 @@ from PIL import Image
 import music
 from songs import GUESTS, SONGS, layout
 
-MOD = Path(__file__).resolve().parent.parent / "dokkaebi-night"
+MOD = Path(os.environ.get("MOD_DIR") or Path(__file__).resolve().parent.parent / "dokkaebi-night")
 FR = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(".")
 FIRE = "Dokkaebi Fire Note"
 

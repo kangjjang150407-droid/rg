@@ -1,5 +1,6 @@
 """미리보기 영상(엔진 화면이 아닌 모의 화면). 사용법: python3 tools/preview.py <출력.mp4> [곡] [시작 마디] [마디 수]"""
 import json
+import os
 import subprocess
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -9,7 +10,7 @@ import xml.etree.ElementTree as ET
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 from songs import GUESTS, SONGS
 
-MOD = Path(__file__).resolve().parent.parent / "dokkaebi-night"
+MOD = Path(os.environ.get("MOD_DIR") or Path(__file__).resolve().parent.parent / "dokkaebi-night")
 OUT, KEY, B0, NB = sys.argv[1], (sys.argv[2:3] or ["bangmangi"])[0], int((sys.argv[3:4] or [4])[0]), int((sys.argv[4:5] or [16])[0])
 SONG = json.loads((MOD / f"data/{KEY}/{KEY}-hard.json").read_text())["song"]
 ST, FPS, Z = 15000 / SONG["bpm"], 30, .6
@@ -47,6 +48,18 @@ def marker(l, hollow):
     return im.rotate((180, 270, 90, 0)[l], Image.BICUBIC).resize((72, 72), Image.LANCZOS)
 
 
+def draw_char(put, who, me, t):
+    """캐릭터를 현재 시각의 동작으로 그린다."""
+    ch = json.loads((MOD / f"characters/{who}.json").read_text())
+    base = json.loads((MOD / f"stages/{SONG['stage']}.json").read_text())["boyfriend" if me else "opponent"]
+    last = [n for n in notes if n[3] == me and not n[4] and n[0] <= t < n[0] + n[2] + ST * 3.2]
+    an = next(a for a in ch["animations"] if a["anim"] == (ANIM[last[-1][1]] if last else "idle"))
+    fs = sheet(ch["image"], Z * ch["scale"])
+    k, past = sum(n.startswith(an["name"]) for n in fs), t - last[-1][0] if last else (t if an["loop"] else t % (ST * 8))
+    f = int(past * an["fps"] / 1000)
+    put(fs[f"{an['name']}{f % k if an['loop'] else min(f, k - 1):04d}"], base[0] + ch["position"][0], base[1] + ch["position"][1], 1)
+
+
 def frame(i):
     t = T0 + i * 1000 / FPS
     im = Image.new("RGBA", (1280, 720))
@@ -61,17 +74,9 @@ def frame(i):
         put(bg(n), -640, y, sc)
     for k, (x, y) in enumerate(((-60, 330), (620, 250), (1290, 340))):
         put(sheet("nightmarket/wisp", Z)[f"wisp{(i // 3 + k) % 4:04d}"], x, y, .9)
-    ch = json.loads((MOD / f"characters/{CHAR}.json").read_text())
-    last = [n for n in notes if not n[3] and n[0] <= t < n[0] + max(n[2], 0) + ST * 3.2]
-    fs = sheet(ch["image"], Z * ch["scale"])
-    count = lambda a: sum(n.startswith(a) for n in fs)
-    if last:
-        a = ANIM[last[-1][1]]
-        fr = f"{a}{min(count(a) - 1, int((t - last[-1][0]) * .024)):04d}"
-    else:
-        rate, k = next(a["fps"] for a in ch["animations"] if a["anim"] == "idle") / 1000, count("idle")
-        fr = f"idle{min(k - 1, int((t % (ST * 8)) * rate)) if NIGHT else int(t * rate) % k:04d}"
-    put(fs[fr], 100 + ch["position"][0], 100 + ch["position"][1], 1)
+    draw_char(put, CHAR, False, t)
+    if (MOD / f"characters/{SONG['player1']}.json").exists():
+        draw_char(put, SONG["player1"], True, t)
     put(bg("lanterns"), -640, -330, 1.2)
     d = ImageDraw.Draw(im)
     f = lambda s: ImageFont.truetype(str(MOD / "fonts/BlackHanSans.ttf"), s)

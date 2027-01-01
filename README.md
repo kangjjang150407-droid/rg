@@ -34,6 +34,7 @@ python3 tools/preview.py out.mp4 dokkaebibul 4 20  # 모의 미리보기 영상
 
 ## 추가 상대 위크
 `tools/guest.py`는 따로 가진 원본 그림·음성·Spine 파일로 추가 위크(곡 「선홍」)를 만듭니다. 원본과 결과물은 권리 문제 때문에 이 저장소에 넣지 않습니다.
+`tools/player.py`는 같은 방식으로 플레이어 캐릭터를 만들어 모드 **복사본**(`MOD_DIR`)의 모든 곡에 적용합니다.
 Spine 대기 동작은 먼저 `tools/spine_frames.js`로 프레임을 뽑습니다.
 
 ## 글꼴

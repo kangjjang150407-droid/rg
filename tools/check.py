@@ -1,5 +1,6 @@
 """모드 자동 검사. 사용법: python3 tools/check.py (Lua 검사는 `pip install lupa` 필요)"""
 import json
+import os
 import re
 import subprocess
 import sys
@@ -8,7 +9,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 from PIL import Image
 
-MOD = Path(__file__).resolve().parent.parent / "dokkaebi-night"
+MOD = Path(os.environ.get("MOD_DIR") or Path(__file__).resolve().parent.parent / "dokkaebi-night")
 bad = []
 
 
@@ -41,6 +42,8 @@ for f in MOD.glob("characters/*.json"):
     sheet = names(f"images/{ch['image']}.xml")
     for a in ch["animations"]:
         ok(any(n.startswith(a["name"]) for n in sheet), f"{f.name} 애니메이션 없음: {a['name']}")
+    if "firstDeath" in {a["anim"] for a in ch["animations"]}:
+        continue  # 게임 오버 전용 캐릭터
     ok({"idle", "singLEFT", "singDOWN", "singUP", "singRIGHT"} <= {a["anim"] for a in ch["animations"]}, f"{f.name}: 필수 동작 누락")
     ok(Image.open(MOD / f"images/icons/icon-{ch['healthicon']}.png").size == (300, 150), f"{f.name}: 아이콘 크기")
 songs = []
@@ -48,6 +51,8 @@ for f in MOD.glob("weeks/*.json"):
     wk = load(f.relative_to(MOD))
     songs += wk["songs"]
     mc = load(f"images/menucharacters/{wk['weekCharacters'][0]}.json")
+    who = wk["weekCharacters"][1]
+    ok(who == "bf" or (MOD / f"images/menucharacters/{who}.json").exists(), f"{f.name}: 메뉴 플레이어 누락")
     ok((MOD / f"images/menucharacters/{mc['image']}.xml").exists() and (MOD / f"images/menubackgrounds/menu_{wk['weekBackground']}.png").exists()
        and (MOD / f"images/storymenu/{f.stem}.png").exists(), f"{f.name}: 위크 그림 누락")
 for c in ("purple", "blue", "green", "red"):
@@ -63,6 +68,8 @@ for title, *_ in songs:
         song = load(f"data/{key}/{key}{d}.json")["song"]
         st, end = 15000 / song["bpm"], len(tracks["Inst"]) / 8
         ok((MOD / f"characters/{song['player2']}.json").exists() and (MOD / f"stages/{song['stage']}.json").exists(), f"{key}{d}: 참조 누락")
+        for who in (song["player1"], song.get("gameOverChar", "bf")):
+            ok(who == "bf" or (MOD / f"characters/{who}.json").exists(), f"{key}{d}: 플레이어 {who} 없음")
         mine, theirs, silent = [], [], 0
         for i, sec in enumerate(song["notes"]):
             for n in sec["sectionNotes"]:
@@ -91,7 +98,7 @@ try:
 except ImportError:
     bad.append("lupa가 없어 Lua 검사를 못 함")
 else:
-    API = set("makeLuaSprite makeAnimatedLuaSprite setScrollFactor addLuaSprite addAnimationByPrefix makeLuaText setTextFont setTextSize setTextColor setTextBorder setTextAlignment setObjectCamera addLuaText doTweenX runTimer setProperty playSound cameraShake cameraFlash setPropertyFromGroup".split())
+    API = set("makeLuaSprite makeAnimatedLuaSprite setScrollFactor addLuaSprite addAnimationByPrefix makeLuaText setTextFont setTextSize setTextColor setTextBorder setTextAlignment setObjectCamera addLuaText doTweenX runTimer setProperty setPropertyFromClass playSound cameraShake cameraFlash setPropertyFromGroup".split())
     for f in MOD.rglob("*.lua"):
         for ver in ("0.6.3", "0.7.3", "1.0.4"):
             lua, calls = LuaRuntime(), []
