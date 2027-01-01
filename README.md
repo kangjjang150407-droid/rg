@@ -19,6 +19,9 @@ Friday Night Funkin' **Psych Engine**용 오리지널 모드입니다. 야시장
 ## 도깨비불 노트
 빨간 불꽃 노트는 **누르지 말고 지나가게** 두세요. 누르면 체력이 크게 줄어듭니다.
 
+## 쫀득한 움직임
+`dokkaebi-night/scripts/squash.lua`가 모든 캐릭터에 스프링 움직임을 줍니다. 파일 위쪽의 `POWER`(세기), `SPEED`(빠르기), `DAMP`(작을수록 오래 출렁임), `CAMERA`(카메라 끌림)로 조절합니다.
+
 ## 직접 고치기
 - 가락과 곡 구성: `tools/songs.py`
 - 그림: `tools/art.js`
@@ -35,6 +38,7 @@ python3 tools/preview.py out.mp4 dokkaebibul 4 20  # 모의 미리보기 영상
 ## 추가 상대 위크
 `tools/guest.py`는 따로 가진 원본 그림·음성·Spine 파일로 추가 위크(곡 「선홍」)를 만듭니다. 원본과 결과물은 권리 문제 때문에 이 저장소에 넣지 않습니다.
 `tools/player.py`는 같은 방식으로 플레이어 캐릭터를 만들어 모드 **복사본**(`MOD_DIR`)의 모든 곡에 적용합니다.
+`tools/bgm.py`는 가진 음악의 박자에 맞춰 채보를 자동으로 만들고 배경을 교체합니다(모드 복사본에만 적용).
 Spine 대기 동작은 먼저 `tools/spine_frames.js`로 프레임을 뽑습니다.
 
 ## 글꼴

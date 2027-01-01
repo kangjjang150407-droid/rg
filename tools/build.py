@@ -6,6 +6,7 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from PIL import Image
+import xml.etree.ElementTree as ET
 import music
 from songs import GUESTS, SONGS, layout
 
@@ -117,6 +118,20 @@ def chart(key, song, diff, lanes):
         stage=song.get("stage", "nightmarket"), validScore=True, notes=sections, events=ev)})
 
 
+def place(name, left, bottom, cam, base, player=False):
+    """화면에 보일 왼쪽/발끝 위치와 카메라 중심을 엔진 좌표로 바꿔 저장한다.
+    엔진은 배율을 그림 중심 기준으로 적용하므로 늘어난 만큼 되돌려 줘야 한다."""
+    rel = f"characters/{name}.json"
+    ch = json.loads((MOD / rel).read_text(encoding="utf-8"))
+    f = ET.parse(MOD / f"images/{ch['image']}.xml").getroot()[0]
+    w, h, k = int(f.get("frameWidth")), int(f.get("frameHeight")), ch["scale"]
+    x, y = left + (k - 1) * w / 2, bottom - h * k + (k - 1) * h / 2
+    ch["position"] = [round(x - base[0]), round(y - base[1])]
+    mx, my = x + w * k / 2, y + h * k / 2
+    ch["camera_position"] = [round(mx - 100 - cam[0]) if player else round(cam[0] - mx - 150), round(cam[1] - my + 100)]
+    dump(rel, ch)
+
+
 def build_song(key):
     song = {**SONGS, **GUESTS}[key]
     lanes = assign_lanes(song)
@@ -142,6 +157,7 @@ def main():
         animations=[anim("idle", fps=20)] + [anim(a) for a in ("singLEFT", "singDOWN", "singUP", "singRIGHT")] + [anim("hey")],
         image="characters/kkaebi", scale=grow, sing_duration=6.1, healthicon="kkaebi", position=[-60, 870 - 100 - h], camera_position=[30, 20],
         flip_x=False, no_antialiasing=False, healthbar_colors=[53, 184, 166], vocals_file="Opponent", _editor_isPlayer=False))
+    place("kkaebi", 40, 870, (520, 450), (100, 100))
     dump("stages/nightmarket.json", dict(
         directory="", defaultZoom=.8, isPixelStage=False, stageUI="normal", boyfriend=[820, 100], girlfriend=[420, 130], opponent=[100, 100],
         hide_girlfriend=False, camera_boyfriend=[0, 0], camera_opponent=[0, 0], camera_girlfriend=[0, 0], camera_speed=1))

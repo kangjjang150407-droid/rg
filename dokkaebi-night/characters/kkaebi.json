@@ -72,12 +72,12 @@
 	"sing_duration": 6.1,
 	"healthicon": "kkaebi",
 	"position": [
-		-60,
-		64
+		-22,
+		103
 	],
 	"camera_position": [
-		30,
-		20
+		-46,
+		-6
 	],
 	"flip_x": false,
 	"no_antialiasing": false,

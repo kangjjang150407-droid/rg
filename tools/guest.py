@@ -38,6 +38,7 @@ def main():
         animations=[anim("idle", 10, True)] + [anim(a) for a in HUB], image=f"characters/{NAME}", scale=k, sing_duration=6.1, healthicon=NAME,
         position=[x, round(870 - 100 - (u[3] - u[1]) * k)], camera_position=[60, 40], flip_x=False, no_antialiasing=False,
         healthbar_colors=[178, 34, 34], vocals_file="Opponent", _editor_isPlayer=False))
+    build.place(NAME, x + 100, 870, (640, 430), (100, 100))
     build.dump(f"stages/{NAME}.json", dict(
         directory="", defaultZoom=.72, isPixelStage=False, stageUI="normal", boyfriend=[940, 100], girlfriend=[520, 130], opponent=[100, 100],
         hide_girlfriend=True, camera_boyfriend=[0, 0], camera_opponent=[0, 0], camera_girlfriend=[0, 0], camera_speed=1))

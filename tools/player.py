@@ -55,6 +55,8 @@ def main():
                                                camera_position=[0, 0], **common))
     build.dump(f"characters/{NAME}-dead.json", dict(animations=[anim(a, "hurt", a == "deathLoop") for a in ("firstDeath", "deathLoop", "deathConfirm")],
                                                     camera_position=[0, 0], **common))
+    for n in (NAME, f"{NAME}-dead"):
+        build.place(n, pos[0] + 820, 870, (780, 430), (820, 100), True)
     build.dump(f"images/menucharacters/{NAME}.json", dict(image=f"Menu_{NAME}", scale=1, position=[0, 0], idle_anim="idle", confirm_anim="idle", flipX=False))
     # 아이콘: 엔진이 플레이어 쪽 아이콘을 뒤집으므로 미리 뒤집어 둔다.
     icon = Image.new("RGBA", (300, 150))

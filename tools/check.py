@@ -60,7 +60,7 @@ for c in ("purple", "blue", "green", "red"):
 # 3. 채보와 음악
 for title, *_ in songs:
     key, counts = title.lower().replace(" ", "-"), []
-    tracks = {n: pcm(MOD / f"songs/{key}/{n}.ogg") for n in ("Inst", "Voices", "Voices-Player", "Voices-Opponent")}
+    tracks = {n: pcm(MOD / f"songs/{key}/{n}.ogg") for n in ("Inst", "Voices", "Voices-Player", "Voices-Opponent") if (MOD / f"songs/{key}/{n}.ogg").exists()}
     ok(len({len(t) // 800 for t in tracks.values()}) == 1, f"{key}: 트랙 길이 다름")
     for t, v in tracks.items():
         ok(.1 < np.abs(v).max() <= 1.05, f"{key}/{t}: 음량 이상 {np.abs(v).max():.2f}")
@@ -80,7 +80,7 @@ for title, *_ in songs:
                 if len(n) > 3:
                     ok((MOD / f"custom_notetypes/{n[3]}.lua").exists(), f"노트 종류 없음: {n[3]}")
                     ok(who is mine, f"{key}{d}: 도깨비불이 상대 줄에 있음")
-                else:  # 노트 시각에 실제로 목소리가 나는지
+                elif song["needsVoices"]:  # 노트 시각에 실제로 목소리가 나는지
                     v = tracks["Voices-Player" if who is mine else "Voices-Opponent"]
                     k = int((n[0] + 15) * 8)
                     silent += np.sqrt(np.mean(v[k:k + 400] ** 2)) < .03
@@ -98,7 +98,7 @@ try:
 except ImportError:
     bad.append("lupa가 없어 Lua 검사를 못 함")
 else:
-    API = set("makeLuaSprite makeAnimatedLuaSprite setScrollFactor addLuaSprite addAnimationByPrefix makeLuaText setTextFont setTextSize setTextColor setTextBorder setTextAlignment setObjectCamera addLuaText doTweenX runTimer setProperty setPropertyFromClass playSound cameraShake cameraFlash setPropertyFromGroup".split())
+    API = set("makeLuaSprite makeAnimatedLuaSprite setScrollFactor addLuaSprite addAnimationByPrefix makeLuaText setTextFont setTextSize setTextColor setTextBorder setTextAlignment setObjectCamera addLuaText doTweenX runTimer setProperty scaleObject setPropertyFromClass playSound cameraShake cameraFlash setPropertyFromGroup".split())
     for f in MOD.rglob("*.lua"):
         for ver in ("0.6.3", "0.7.3", "1.0.4"):
             lua, calls = LuaRuntime(), []
@@ -110,11 +110,12 @@ else:
             g.getProperty = lambda p: 2 if p == "unspawnNotes.length" else 1.0
             g.getPropertyFromGroup = lambda *a: "Dokkaebi Fire Note"
             g.curStep = 128
+            g.curBeat, g.stepCrochet = 32, 101.0
             g.songName, g.crochet, g.difficulty, g.version, g.botPlay = "Bangmangi", 405.0, 2, ver, False
             try:
                 lua.execute(f.read_text(encoding="utf-8"))
-                for cb, args in (("onCreate", ()), ("onCreatePost", ()), ("onSongStart", ()), ("onUpdate", (.016,)), ("onStepHit", ()), ("onTimerCompleted", ("cardOut", 1, 0)),
-                                 ("goodNoteHit", (0, 1, "Dokkaebi Fire Note", False)), ("opponentNoteHit", (0, 1, "", False))):
+                for cb, args in (("onCreate", ()), ("onCreatePost", ()), ("onSongStart", ()), ("onUpdate", (.016,)), ("onStepHit", ()), ("onBeatHit", ()), ("noteMiss", (0, 1, "", False)), ("onEvent", ("Change Character", "", "")), ("onTimerCompleted", ("cardOut", 1, 0)),
+                                 ("goodNoteHit", (0, 1, "Dokkaebi Fire Note", False)), ("opponentNoteHit", (0, 1, "", False)), ("onUpdatePost", (.016,))):
                     if g[cb]:
                         g[cb](*args)
             except Exception as e:
