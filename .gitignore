@@ -1,1 +1,4 @@
 __pycache__/
+# 외부에서 받은 원본으로 만든 결과물은 공개 저장소에 올리지 않는다(tools/guest.py로 생성).
+dokkaebi-night/**/*rouge*
+dokkaebi-night/**/seonhong/

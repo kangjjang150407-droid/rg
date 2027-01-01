@@ -6,13 +6,15 @@ from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 from pathlib import Path
 import xml.etree.ElementTree as ET
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
+from songs import GUESTS, SONGS
 
 MOD = Path(__file__).resolve().parent.parent / "dokkaebi-night"
 OUT, KEY, B0, NB = sys.argv[1], (sys.argv[2:3] or ["bangmangi"])[0], int((sys.argv[3:4] or [4])[0]), int((sys.argv[4:5] or [16])[0])
 SONG = json.loads((MOD / f"data/{KEY}/{KEY}-hard.json").read_text())["song"]
 ST, FPS, Z = 15000 / SONG["bpm"], 30, .6
 T0 = B0 * 16 * ST
+CHAR, NIGHT = SONG["player2"], SONG["stage"] == "nightmarket"
 ANIM, COL = ("singLEFT", "singDOWN", "singUP", "singRIGHT"), ("#b06cff", "#35c8ff", "#5be37d", "#ff5d7c")
 notes = sorted((n[0], n[1] % 4, n[2], (n[1] < 4) == s["mustHitSection"], len(n) > 3) for s in SONG["notes"] for n in s["sectionNotes"])
 
@@ -31,6 +33,8 @@ def sheet(rel, k):
 @lru_cache(None)
 def bg(n):
     im = Image.open(MOD / f"images/nightmarket/{n}.png").convert("RGBA")
+    if not NIGHT and n != "lanterns":  # 붉은 밤
+        im = ImageChops.multiply(im, Image.new("RGBA", im.size, "#c8606c"))
     return im.resize((round(im.width * Z), round(im.height * Z)), Image.BILINEAR)
 
 
@@ -57,13 +61,17 @@ def frame(i):
         put(bg(n), -640, y, sc)
     for k, (x, y) in enumerate(((-60, 330), (620, 250), (1290, 340))):
         put(sheet("nightmarket/wisp", Z)[f"wisp{(i // 3 + k) % 4:04d}"], x, y, .9)
-    ch = json.loads((MOD / "characters/kkaebi.json").read_text())
+    ch = json.loads((MOD / f"characters/{CHAR}.json").read_text())
     last = [n for n in notes if not n[3] and n[0] <= t < n[0] + max(n[2], 0) + ST * 3.2]
+    fs = sheet(ch["image"], Z * ch["scale"])
+    count = lambda a: sum(n.startswith(a) for n in fs)
     if last:
-        fr = f"{ANIM[last[-1][1]]}{min(6, int((t - last[-1][0]) * .024)):04d}"
+        a = ANIM[last[-1][1]]
+        fr = f"{a}{min(count(a) - 1, int((t - last[-1][0]) * .024)):04d}"
     else:
-        fr = f"idle{min(11, int((t % (ST * 8)) * .02)):04d}"
-    put(sheet("characters/kkaebi", Z * ch["scale"])[fr], 100 + ch["position"][0], 100 + ch["position"][1], 1)
+        rate, k = next(a["fps"] for a in ch["animations"] if a["anim"] == "idle") / 1000, count("idle")
+        fr = f"idle{min(k - 1, int((t % (ST * 8)) * rate)) if NIGHT else int(t * rate) % k:04d}"
+    put(fs[fr], 100 + ch["position"][0], 100 + ch["position"][1], 1)
     put(bg("lanterns"), -640, -330, 1.2)
     d = ImageDraw.Draw(im)
     f = lambda s: ImageFont.truetype(str(MOD / "fonts/BlackHanSans.ttf"), s)
@@ -82,7 +90,7 @@ def frame(i):
         if n >= t or fire:
             m = sheet("dokkaebi/firenote", .7)[("purple", "blue", "green", "red")[l] + f"{i // 2 % 4:04d}"] if fire else marker(l, False)
             im.alpha_composite(m, (lane(l, me) + 36 - m.width // 2, max(0, round(y + 36 - m.height / 2))))
-    d.text((24, 672), {"yasijang": "야시장", "bangmangi": "방망이", "dokkaebibul": "도깨비불"}[KEY], font=f(34), fill="#ffcf4a", stroke_width=4, stroke_fill="#150d22")
+    d.text((24, 672), {**SONGS, **GUESTS}[KEY]["korean"], font=f(34), fill="#ffcf4a", stroke_width=4, stroke_fill="#150d22")
     d.text((1256, 680), "모드 미리보기 · 실제 게임 화면 아님", font=f(22), fill="#fff", stroke_width=3, stroke_fill="#150d22", anchor="ra")
     return im.convert("RGB").tobytes()
 

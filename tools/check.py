@@ -36,19 +36,24 @@ for x in MOD.glob("images/**/*.xml"):
         ok(-a["frameX"] + a["width"] <= a["frameWidth"] and -a["frameY"] + a["height"] <= a["frameHeight"], f"{x.name}/{s.get('name')}: 프레임 밖")
 names = lambda rel: {s.get("name") for s in ET.parse(MOD / rel).getroot()}
 # 2. 설정 파일끼리의 연결
-ch = load("characters/kkaebi.json")
-sheet = names(f"images/{ch['image']}.xml")
-for a in ch["animations"]:
-    ok(any(n.startswith(a["name"]) for n in sheet), f"애니메이션 없음: {a['name']}")
-ok(Image.open(MOD / f"images/icons/icon-{ch['healthicon']}.png").size == (300, 150), "아이콘 크기")
-wk = load("weeks/dokkaebi-night.json")
-mc = load(f"images/menucharacters/{wk['weekCharacters'][0]}.json")
-ok((MOD / f"images/menucharacters/{mc['image']}.xml").exists() and (MOD / f"images/menubackgrounds/menu_{wk['weekBackground']}.png").exists()
-   and (MOD / "images/storymenu/dokkaebi-night.png").exists(), "위크 그림 누락")
+for f in MOD.glob("characters/*.json"):
+    ch = load(f.relative_to(MOD))
+    sheet = names(f"images/{ch['image']}.xml")
+    for a in ch["animations"]:
+        ok(any(n.startswith(a["name"]) for n in sheet), f"{f.name} 애니메이션 없음: {a['name']}")
+    ok({"idle", "singLEFT", "singDOWN", "singUP", "singRIGHT"} <= {a["anim"] for a in ch["animations"]}, f"{f.name}: 필수 동작 누락")
+    ok(Image.open(MOD / f"images/icons/icon-{ch['healthicon']}.png").size == (300, 150), f"{f.name}: 아이콘 크기")
+songs = []
+for f in MOD.glob("weeks/*.json"):
+    wk = load(f.relative_to(MOD))
+    songs += wk["songs"]
+    mc = load(f"images/menucharacters/{wk['weekCharacters'][0]}.json")
+    ok((MOD / f"images/menucharacters/{mc['image']}.xml").exists() and (MOD / f"images/menubackgrounds/menu_{wk['weekBackground']}.png").exists()
+       and (MOD / f"images/storymenu/{f.stem}.png").exists(), f"{f.name}: 위크 그림 누락")
 for c in ("purple", "blue", "green", "red"):
     ok(c + "0000" in names("images/dokkaebi/firenote.xml"), f"도깨비불 노트 {c} 누락")
 # 3. 채보와 음악
-for title, *_ in wk["songs"]:
+for title, *_ in songs:
     key, counts = title.lower().replace(" ", "-"), []
     tracks = {n: pcm(MOD / f"songs/{key}/{n}.ogg") for n in ("Inst", "Voices", "Voices-Player", "Voices-Opponent")}
     ok(len({len(t) // 800 for t in tracks.values()}) == 1, f"{key}: 트랙 길이 다름")
@@ -86,7 +91,7 @@ try:
 except ImportError:
     bad.append("lupa가 없어 Lua 검사를 못 함")
 else:
-    API = set("makeLuaSprite makeAnimatedLuaSprite setScrollFactor addLuaSprite addAnimationByPrefix makeLuaText setTextFont setTextSize setTextColor setTextBorder setTextAlignment setObjectCamera addLuaText doTweenX runTimer setProperty cameraShake cameraFlash setPropertyFromGroup".split())
+    API = set("makeLuaSprite makeAnimatedLuaSprite setScrollFactor addLuaSprite addAnimationByPrefix makeLuaText setTextFont setTextSize setTextColor setTextBorder setTextAlignment setObjectCamera addLuaText doTweenX runTimer setProperty playSound cameraShake cameraFlash setPropertyFromGroup".split())
     for f in MOD.rglob("*.lua"):
         for ver in ("0.6.3", "0.7.3", "1.0.4"):
             lua, calls = LuaRuntime(), []
@@ -97,10 +102,11 @@ else:
             g.getColorFromHex = lambda h: int(h, 16)
             g.getProperty = lambda p: 2 if p == "unspawnNotes.length" else 1.0
             g.getPropertyFromGroup = lambda *a: "Dokkaebi Fire Note"
+            g.curStep = 128
             g.songName, g.crochet, g.difficulty, g.version, g.botPlay = "Bangmangi", 405.0, 2, ver, False
             try:
                 lua.execute(f.read_text(encoding="utf-8"))
-                for cb, args in (("onCreate", ()), ("onCreatePost", ()), ("onSongStart", ()), ("onUpdate", (.016,)), ("onTimerCompleted", ("cardOut", 1, 0)),
+                for cb, args in (("onCreate", ()), ("onCreatePost", ()), ("onSongStart", ()), ("onUpdate", (.016,)), ("onStepHit", ()), ("onTimerCompleted", ("cardOut", 1, 0)),
                                  ("goodNoteHit", (0, 1, "Dokkaebi Fire Note", False)), ("opponentNoteHit", (0, 1, "", False))):
                     if g[cb]:
                         g[cb](*args)
@@ -109,6 +115,8 @@ else:
             for c in calls:
                 if c[0] in ("makeLuaSprite", "makeAnimatedLuaSprite"):
                     ok((MOD / f"images/{c[2]}.png").exists(), f"{f.name}: 그림 없음 {c[2]}")
+                if c[0] == "playSound":
+                    ok((MOD / f"sounds/{c[1]}.ogg").exists(), f"{f.name}: 소리 없음 {c[1]}")
                 if c[0] == "setTextFont":
                     ok((MOD / f"fonts/{c[2]}").exists(), f"{f.name}: 글꼴 없음 {c[2]}")
             shader = any("rgbShader.enabled" in c for c in calls)

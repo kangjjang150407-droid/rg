@@ -6,10 +6,10 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from PIL import Image
 import music
-from songs import SONGS, layout
+from songs import GUESTS, SONGS, layout
 
 MOD = Path(__file__).resolve().parent.parent / "dokkaebi-night"
-FR = Path(sys.argv[1])
+FR = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(".")
 FIRE = "Dokkaebi Fire Note"
 
 
@@ -108,16 +108,16 @@ def chart(key, song, diff, lanes):
         t = round(b * 16 * st, 3)
         if bar["level"] >= 3:
             ev += [[round(t + k * 8 * st, 3), [["Add Camera Zoom", "0.02", "0.02"]]] for k in (0, 1)]
-        if bar["who"] == "i" and b % 4 == 3 and b + 1 < len(bars):
+        if song.get("hey", True) and bar["who"] == "i" and b % 4 == 3 and b + 1 < len(bars):
             ev.append([round(t + 12 * st, 3), [["Play Animation", "hey", "dad"]]])
     d = ["-easy", "", "-hard"][diff]
     dump(f"data/{key}/{key}{d}.json", {"song": dict(
-        song=song["title"], bpm=song["bpm"], speed=song["speed"][diff], needsVoices=True, player1="bf", player2="kkaebi", gfVersion="gf",
-        stage="nightmarket", validScore=True, notes=sections, events=ev)})
+        song=song["title"], bpm=song["bpm"], speed=song["speed"][diff], needsVoices=True, player1="bf", player2=song.get("opponent", "kkaebi"), gfVersion="gf",
+        stage=song.get("stage", "nightmarket"), validScore=True, notes=sections, events=ev)})
 
 
 def build_song(key):
-    song = SONGS[key]
+    song = {**SONGS, **GUESTS}[key]
     lanes = assign_lanes(song)
     for d in range(3):
         chart(key, song, d, lanes)
